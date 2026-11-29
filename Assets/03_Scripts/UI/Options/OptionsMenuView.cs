@@ -34,6 +34,10 @@ public sealed class OptionsMenuView : MonoBehaviour
 
     private static readonly string[] ScreenModeLabels = { "전체 화면", "전체 화면(독점)", "창 모드" };
 
+    // 화면 비율 칸 순서와 이름. 해상도 칸은 고른 비율의 크기만 돈다.
+    private static readonly AspectFilter[] AspectFilters = { AspectFilter.All, AspectFilter.Wide16x9, AspectFilter.Wide16x10 };
+    private static readonly string[] AspectLabels = { "모든 비율", "16:9", "16:10" };
+
     private sealed class KeyRow
     {
         public RebindableBinding Binding;
@@ -57,6 +61,8 @@ public sealed class OptionsMenuView : MonoBehaviour
     private TextMeshProUGUI _bgmText;
     private TextMeshProUGUI _sfxText;
 
+    private TextMeshProUGUI _aspectText;
+    private AspectFilter _aspectFilter;
     private TextMeshProUGUI _resolutionText;
     private TextMeshProUGUI _screenModeText;
     private TextMeshProUGUI _qualityText;
@@ -168,6 +174,8 @@ public sealed class OptionsMenuView : MonoBehaviour
         _onClosed = onClosed;
         _working = GameSettingsManager.Instance.Current;
         _dirty = false;
+        CurrentSize(out int width, out int height);
+        _aspectFilter = ResolutionList.FilterFor(width, height);
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
         SelectTab(Tab.Sound);
@@ -247,6 +255,7 @@ public sealed class OptionsMenuView : MonoBehaviour
 
     private void BuildDisplayPage(RectTransform page)
     {
+        _aspectText = OptionsWidgets.CreateStepper(_factory, OptionsWidgets.CreateRow(_factory, page, "화면 비율"), StepAspect);
         _resolutionText = OptionsWidgets.CreateStepper(_factory, OptionsWidgets.CreateRow(_factory, page, "해상도"), StepResolution);
         _screenModeText = OptionsWidgets.CreateStepper(_factory, OptionsWidgets.CreateRow(_factory, page, "화면 모드"), StepScreenMode);
         _qualityText = OptionsWidgets.CreateStepper(_factory, OptionsWidgets.CreateRow(_factory, page, "그래픽 품질"), StepQuality);
@@ -257,16 +266,54 @@ public sealed class OptionsMenuView : MonoBehaviour
 #endif
     }
 
+    /// <summary>지금 고른(저장 전 포함) 해상도. 지정 안 했으면 지금 화면 크기.</summary>
+    private void CurrentSize(out int width, out int height)
+    {
+        width = _working.HasResolution ? _working.ResolutionWidth : Screen.width;
+        height = _working.HasResolution ? _working.ResolutionHeight : Screen.height;
+    }
+
+    /// <summary>화면 비율 칸으로 좁힌 해상도 목록. 그 비율 크기가 하나도 없으면 전체.</summary>
+    private List<ResolutionOption> ShownResolutions()
+    {
+        IReadOnlyList<ResolutionOption> all = GameSettingsManager.Instance.Resolutions;
+        List<ResolutionOption> shown = ResolutionList.Filter(all, _aspectFilter);
+        return shown.Count > 0 ? shown : ResolutionList.Filter(all, AspectFilter.All);
+    }
+
+    private void StepAspect(int step)
+    {
+        int current = Array.IndexOf(AspectFilters, _aspectFilter);
+        _aspectFilter = AspectFilters[((current < 0 ? 0 : current) + step + AspectFilters.Length) % AspectFilters.Length];
+
+        // 비율을 바꾸면 그 비율에서 지금 크기에 가장 가까운 해상도로 옮긴다.
+        List<ResolutionOption> list = ShownResolutions();
+
+        if (list.Count == 0)
+        {
+            RefreshDisplay();
+            return;
+        }
+
+        CurrentSize(out int width, out int height);
+        int index = ResolutionList.IndexOfClosest(list, width, height);
+        _working.ResolutionWidth = list[index].Width;
+        _working.ResolutionHeight = list[index].Height;
+        Push(true);
+        RefreshDisplay();
+    }
+
     private void StepResolution(int step)
     {
-        IReadOnlyList<ResolutionOption> list = GameSettingsManager.Instance.Resolutions;
+        List<ResolutionOption> list = ShownResolutions();
 
         if (list.Count == 0)
         {
             return;
         }
 
-        int index = GameSettingsManager.Instance.CurrentResolutionIndex(_working);
+        CurrentSize(out int width, out int height);
+        int index = ResolutionList.IndexOfClosest(list, width, height);
         index = Mathf.Clamp(index + step, 0, list.Count - 1);
         _working.ResolutionWidth = list[index].Width;
         _working.ResolutionHeight = list[index].Height;
@@ -427,8 +474,12 @@ public sealed class OptionsMenuView : MonoBehaviour
     private void RefreshDisplay()
     {
         GameSettingsManager manager = GameSettingsManager.Instance;
-        IReadOnlyList<ResolutionOption> list = manager.Resolutions;
-        int resolution = manager.CurrentResolutionIndex(_working);
+        int aspect = Array.IndexOf(AspectFilters, _aspectFilter);
+        _aspectText.text = aspect >= 0 ? AspectLabels[aspect] : "-";
+
+        List<ResolutionOption> list = ShownResolutions();
+        CurrentSize(out int width, out int height);
+        int resolution = ResolutionList.IndexOfClosest(list, width, height);
         _resolutionText.text = resolution >= 0 ? list[resolution].ToString() : "-";
 
         int mode = Array.IndexOf(ScreenModes, manager.CurrentScreenMode(_working));
