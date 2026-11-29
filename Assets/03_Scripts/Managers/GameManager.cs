@@ -23,6 +23,9 @@ public class GameManager : PawntomSingleton<GameManager>
 {
     private bool _isReturningToLobby;
     private bool _isConnected;
+
+    // 정식 맵 결과(EscapeSuccess(snapshot)/MissionFailed) 뒤 게임플레이 입력을 계속 막는다. 세션이 끝나면 푼다.
+    private bool _blockGameplayForResult;
     public string ConnectionMessage { get; private set; }
     public bool CanConnect => !_isReturningToLobby && CurrentState == GameState.Lobby;
 
@@ -134,7 +137,12 @@ public class GameManager : PawntomSingleton<GameManager>
         {
             // 늦게 들어온 참가자: 씬 로드 완료 콜백보다 RuleManager 의 클리어 반영(EscapeSuccess)이 먼저 올 수 있다.
             // 씬 로드 시작 때 Loading 으로 바뀌므로, 여기서 Result 라면 같은 로드 중에 확정된 결과다 — 덮어쓰지 않는다.
-            if (CurrentState == GameState.Result) return;
+            if (CurrentState == GameState.Result)
+            {
+                // 씬 로드 완료 처리(OnMapSceneLoaded)가 방금 게임플레이 입력을 켰다 — 결과 뒤에는 다시 막는다.
+                if (_blockGameplayForResult && InputManager.Instance != null) InputManager.Instance.DisableGameplayInput();
+                return;
+            }
             EnterInGame();
         }
         else if (sceneName == SceneNames.Lobby && _isConnected)
@@ -161,6 +169,7 @@ public class GameManager : PawntomSingleton<GameManager>
     {
         _isReturningToLobby = true;
         _isConnected = false;
+        _blockGameplayForResult = false;
         ConnectionMessage = message;
         IsEscapeUnlocked = false;
         InputManager.Instance.DisableGameplayInput();
@@ -292,6 +301,36 @@ public class GameManager : PawntomSingleton<GameManager>
         // - 상점 씬으로 이동
         // - 결과 UI 출력
 
+        EnterResult();
+    }
+
+    /// <summary>
+    /// 정식 맵 탈출 성공(RuleManager 가 결과를 이 피어에서 처음 볼 때 1회). 정산은 호스트가 정한 값 그대로다.
+    /// 게임플레이 입력을 막고 Result 로 간다. 커서는 결과 UI 가 GameplayInputBlocker 로 연다.
+    /// </summary>
+    public void EscapeSuccess(in Pawntom.Network.StageResultSnapshot result)
+    {
+        Debug.Log($"[GameManager] 탈출 성공 — 최종 {result.FinalTotal} (기본 {result.BaseTotal}, 보너스 {result.BonusApplied}, 생존 {result.AlivePlayers}/{result.SpawnedPlayers})");
+        EnterStageResult();
+    }
+
+    /// <summary>
+    /// 정식 맵 작전 실패(전원 사망. RuleManager 가 결과를 이 피어에서 처음 볼 때 1회). 정산은 0이다.
+    /// 게임플레이 입력을 막고 Result 로 간다. 커서는 결과 UI 가 GameplayInputBlocker 로 연다.
+    /// </summary>
+    public void MissionFailed(in Pawntom.Network.StageResultSnapshot result)
+    {
+        Debug.Log($"[GameManager] 작전 실패 — 전원 사망 ({result.AlivePlayers}/{result.SpawnedPlayers})");
+        EnterStageResult();
+    }
+
+    private void EnterStageResult()
+    {
+        // 세션 종료가 이미 시작됐으면 Loading → Lobby 흐름을 Result 로 덮지 않는다.
+        if (_isReturningToLobby) return;
+
+        _blockGameplayForResult = true;
+        if (InputManager.Instance != null) InputManager.Instance.DisableGameplayInput();
         EnterResult();
     }
 }

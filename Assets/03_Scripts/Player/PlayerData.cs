@@ -140,7 +140,8 @@ public class PlayerData : NetworkBehaviour
         }
 
         // 대사·연출로 월드가 멈춰 있는 동안은 접촉 피해 시간도 흐르지 않는다.
-        if (Object.HasStateAuthority && !IsDead && !GameWorldPause.IsPaused)
+        // 스테이지 결과가 정해진 뒤에는 적이 계속 움직여도 물지 않는다(RuleManager.IsStageResultLocked).
+        if (Object.HasStateAuthority && !IsDead && !GameWorldPause.IsPaused && !RuleManager.IsStageResultLocked)
         {
             TickEnemyContactDamage();
         }
@@ -207,6 +208,8 @@ public class PlayerData : NetworkBehaviour
         {
             return;
         }
+
+        if (RuleManager.IsStageResultLocked) return; // 결과 확정 뒤 피해 무시(성공·실패 결과가 바뀌지 않게).
 
         if (ScriptedSessionMode.IsActive &&
             (!_respawnProtection.ExpiredOrNotRunning(Runner) ||
