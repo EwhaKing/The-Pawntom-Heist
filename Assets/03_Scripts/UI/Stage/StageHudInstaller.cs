@@ -81,7 +81,10 @@ public sealed class StageHudInstaller : MonoBehaviour
 
         // 한글 글리프를 미리 굽는다(처음 뜰 때 끊김·□ 방지).
         RuntimeUIFactory.Shared.Prewarm("분전반 접속 중완료실패했습니다0123456789%카오스 삼색만 지나갈 수 있는 좁은 환풍구입니다" +
-                                        "해킹성공—금고를여는중…잠시후다시시도할수있습니다가열렸습니다지못했가까이에서하세요");
+                                        "해킹성공—금고를여는중…잠시후다시시도할수있습니다가열렸습니다지못했가까이에서하세요" +
+                                        "작전 성공실패 전원 사망 전리품을 잃었습니다가져온이없습니다기본합계보너스생존최종정산적용미적용명" +
+                                        "모두로비로나가기방장이끝내면함께돌아갑니다는중그외개아이템 $,×x1.2/#" +
+                                        "가방득찼너무멀어요로막혀있이미누군쓰러진상태에서주울수가져갔");
 
         // 경보 덮개는 HUD 문구보다 아래(피격 번쩍임 850 바로 밑)에 둔다.
         Canvas alarmCanvas = _factory.CreateCanvas("StageAlarmCanvas", StageHudTheme.AlarmSortingOrder, transform);
@@ -91,6 +94,12 @@ public sealed class StageHudInstaller : MonoBehaviour
         hudCanvas.gameObject.AddComponent<CastBarView>().Build(_factory, hudCanvas.transform, _sprites);
         hudCanvas.gameObject.AddComponent<VentBlockedHintView>().Build(_factory, hudCanvas.transform);
         hudCanvas.gameObject.AddComponent<VaultHackStatusView>().Build(_factory, hudCanvas.transform);
+        hudCanvas.gameObject.AddComponent<PickupToastView>().Build(_factory, hudCanvas.transform);
+
+        // 결과 화면: ESC/옵션 메뉴(5000) 위. 사망 흑백 후처리로 옮겨지지 않게 예외를 붙이고(색 유지), 버튼을 누를 수 있게 interactive.
+        Canvas resultCanvas = _factory.CreateCanvas("StageResultCanvas", StageHudTheme.ResultSortingOrder, transform, true);
+        resultCanvas.gameObject.AddComponent<DeathOverlayExempt>();
+        resultCanvas.gameObject.AddComponent<StageResultView>().Build(_factory, resultCanvas.transform);
     }
 
     private void OnDestroy()
