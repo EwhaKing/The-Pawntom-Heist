@@ -191,7 +191,7 @@ public class GameSettingsManager : PawntomSingleton<GameSettingsManager>
 
     // ── 옵션창용 목록 ──
 
-    /// <summary>모니터가 지원하는 해상도(크기만, 작은 것부터).</summary>
+    /// <summary>모니터가 지원하는 해상도 + 모니터 안에 드는 표준 16:9·16:10 크기(크기만, 작은 것부터).</summary>
     public IReadOnlyList<ResolutionOption> Resolutions
     {
         get
@@ -206,7 +206,8 @@ public class GameSettingsManager : PawntomSingleton<GameSettingsManager>
                     options.Add(new ResolutionOption(raw[i].width, raw[i].height));
                 }
 
-                _resolutions = ResolutionList.Build(options);
+                // 모니터가 16:10(또는 16:9) 크기를 안 알려 줘도 화면 비율 칸에서 고를 수 있게 표준 크기를 더한다.
+                _resolutions = ResolutionList.AddStandardSizes(ResolutionList.Build(options));
 
                 // 에디터나 특이한 모니터에서 목록이 비면 지금 크기 하나라도 보여 준다.
                 if (_resolutions.Count == 0)
