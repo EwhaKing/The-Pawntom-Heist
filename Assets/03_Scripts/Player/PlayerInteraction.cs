@@ -1,4 +1,5 @@
 using Fusion;
+using Pawntom.Network;
 using UnityEngine;
 
 /// <summary>
@@ -77,11 +78,18 @@ public class PlayerInteraction : NetworkBehaviour
     /// </summary>
     public static event System.Action<Transform, int> LocalItemPickedUp;
 
+    /// <summary>
+    /// 내가 보낸 줍기 요청을 호스트가 거절했다(요청자 피어에서만, 거절 사유). 토스트 등 표시용.
+    /// "가방 가득 참"도 여기서 <see cref="PickupFeedback.InventoryFull"/> 로 온다(InventoryManager.AddRejectedFull 은 호스트 쪽에서만 울린다).
+    /// </summary>
+    public static event System.Action<PickupFeedback> PickupRejected;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics()
     {
         LocalInteracted = null;
         LocalItemPickedUp = null;
+        PickupRejected = null;
     }
 
     /// <summary>
@@ -953,24 +961,24 @@ public class PlayerInteraction : NetworkBehaviour
         if (!Object.HasStateAuthority) return;
         if (_playerData == null || inventoryManager == null)
         {
-            RPC_PickupFeedback("획득 거절: 플레이어의 PlayerData 또는 InventoryManager가 없습니다.");
+            RPC_PickupFeedback((int)PickupFeedback.MissingComponents, "획득 거절: 플레이어의 PlayerData 또는 InventoryManager가 없습니다.");
             return;
         }
         if (_playerData.IsDead)
         {
-            RPC_PickupFeedback("획득 거절: 호스트에서 이 플레이어를 사망 상태로 판정했습니다.");
+            RPC_PickupFeedback((int)PickupFeedback.RequesterDead, "획득 거절: 호스트에서 이 플레이어를 사망 상태로 판정했습니다.");
             return;
         }
         if (itemObject == null || !itemObject.IsValid || itemObject.Runner != Runner)
         {
-            RPC_PickupFeedback("획득 거절: 호스트에서 요청한 네트워크 아이템을 찾을 수 없습니다.");
+            RPC_PickupFeedback((int)PickupFeedback.ItemNotFound, "획득 거절: 호스트에서 요청한 네트워크 아이템을 찾을 수 없습니다.");
             return;
         }
 
         NetworkItem item = itemObject.GetComponent<NetworkItem>();
         if (item == null || item.IsPickedUp || !itemObject.HasStateAuthority)
         {
-            RPC_PickupFeedback($"획득 거절: {itemObject.name}, NetworkItem={item != null}, 호스트 권한={itemObject.HasStateAuthority}, 선점됨={item != null && item.IsPickedUp}");
+            RPC_PickupFeedback((int)PickupFeedback.ItemUnavailable, $"획득 거절: {itemObject.name}, NetworkItem={item != null}, 호스트 권한={itemObject.HasStateAuthority}, 선점됨={item != null && item.IsPickedUp}");
             return;
         }
 
@@ -982,22 +990,23 @@ public class PlayerInteraction : NetworkBehaviour
         float allowed = itemInteractDistance + PickupHostTolerance;
         if (distance > allowed)
         {
-            RPC_PickupFeedback($"획득 거절: 거리 초과 ({distance:F2}m / 허용 {allowed:F2}m)");
+            RPC_PickupFeedback((int)PickupFeedback.OutOfRange, $"획득 거절: 거리 초과 ({distance:F2}m / 허용 {allowed:F2}m)");
             return;
         }
         if (!HasClearPickupPath(origin, item))
         {
-            RPC_PickupFeedback($"획득 거절: {itemObject.name} 앞에 장애물이 있습니다.");
+            RPC_PickupFeedback((int)PickupFeedback.Blocked, $"획득 거절: {itemObject.name} 앞에 장애물이 있습니다.");
             return;
         }
 
         // 사망/빈 슬롯/다른 사람의 선점 여부를 호스트에서 한 번에 확인합니다.
         if (!inventoryManager.TryAddItem(item.ItemId))
         {
-            RPC_PickupFeedback("획득 거절: 인벤토리에 추가하지 못했습니다. 빈 슬롯과 아이템 등록을 확인하세요.");
+            RPC_PickupFeedback((int)PickupFeedbackRule.ResolveAddFailure(inventoryManager.HasEmptySlot()),
+                "획득 거절: 인벤토리에 추가하지 못했습니다. 빈 슬롯과 아이템 등록을 확인하세요.");
             return;
         }
-        RPC_PickupFeedback($"획득 성공: {itemObject.name}, ItemId={item.ItemId}");
+        RPC_PickupFeedback((int)PickupFeedback.Accepted, $"획득 성공: {itemObject.name}, ItemId={item.ItemId}");
         item.IsPickedUp = true;
         Runner.Despawn(itemObject);
     }
@@ -1061,9 +1070,20 @@ public class PlayerInteraction : NetworkBehaviour
         return true;
     }
 
+    /// <summary>
+    /// 호스트 → 줍기 요청자: 결과. 거절이면 요청자 피어에서 <see cref="PickupRejected"/> 가 발생한다(토스트용).
+    /// message 는 디버그 로그 전용이다(플레이어에게 그대로 보여 주지 않는다).
+    /// </summary>
     [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority)]
-    private void RPC_PickupFeedback(string message)
+    private void RPC_PickupFeedback(int feedback, string message)
     {
         Debug.Log($"[PlayerInteraction] {message}");
+
+        PickupFeedback result = PickupFeedbackRule.FromWire(feedback);
+
+        if (PickupFeedbackRule.IsRejection(result))
+        {
+            PickupRejected?.Invoke(result);
+        }
     }
 }

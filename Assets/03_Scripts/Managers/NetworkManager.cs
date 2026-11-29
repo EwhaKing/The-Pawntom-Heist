@@ -180,6 +180,9 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
 
         SceneRef gameScene = SceneRef.FromIndex(sceneBuildIndex);
 
+        // 정식 맵은 로드를 요청하는 순간부터 방을 닫는다(로드 중 참가도 막는다). 튜토리얼은 혼자 쓰는 방이라 건드리지 않는다.
+        if (sceneName == SceneNames.Map) CloseSessionToNewPlayers(_runner);
+
         Debug.Log($"[NetworkManager] 씬 로드를 요청합니다. Scene: {sceneName}, BuildIndex: {sceneBuildIndex}");
         _runner.LoadScene(gameScene, LoadSceneMode.Single);
     }
@@ -221,6 +224,49 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
     {
         if (_runner == null && !_isStopping) return Task.CompletedTask;
         return EndSessionAsync(_runner, message);
+    }
+
+    /// <summary>
+    /// delaySeconds(비배율 시간) 뒤 지금 세션을 정상 종료합니다. 같은 정리 경로(<see cref="LeaveSessionAsync"/>)를 씁니다.
+    /// 호스트가 클라이언트에게 종료 통지 RPC를 보낸 뒤 그 RPC가 나갈 시간을 줄 때 씁니다.
+    /// 기다리는 동안 세션이 이미 끝났거나 다른 Runner로 바뀌었으면 아무것도 하지 않습니다.
+    /// </summary>
+    public void LeaveSessionAfterDelay(float delaySeconds, string message)
+    {
+        NetworkRunner runner = _runner;
+        if (runner == null || _isStopping) return;
+
+        if (delaySeconds <= 0f)
+        {
+            _ = EndSessionAsync(runner, message);
+            return;
+        }
+
+        StartCoroutine(LeaveSessionAfterDelayRoutine(runner, delaySeconds, message));
+    }
+
+    private System.Collections.IEnumerator LeaveSessionAfterDelayRoutine(NetworkRunner runner, float delaySeconds, string message)
+    {
+        yield return new WaitForSecondsRealtime(delaySeconds);
+
+        // 이전 Runner의 늦은 종료 요청이 새 세션을 끝내지 않습니다(EndSessionAsync가 Runner 일치를 확인).
+        _ = EndSessionAsync(runner, message);
+    }
+
+    /// <summary>
+    /// 게임이 시작되면 새 참가자를 받지 않습니다(중도 참가자는 아바타 없이 남기 때문). 로비 단계는 그대로 열려 있습니다.
+    /// 상태 권한(Host)만 세션 속성을 바꿀 수 있습니다.
+    /// </summary>
+    private void CloseSessionToNewPlayers(NetworkRunner runner)
+    {
+        if (runner == null || !runner.IsServer) return;
+
+        SessionInfo info = runner.SessionInfo;
+        if (info == null || !info.IsValid) return;
+
+        info.IsOpen = false;
+        info.IsVisible = false;
+        Debug.Log($"[NetworkManager] 게임 시작: 세션을 닫았습니다(새 참가 불가). Session: {info.Name}");
     }
 
     private Task EndSessionAsync(NetworkRunner runner, string message)
@@ -306,6 +352,13 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
 
         if (!SceneUtilityHelper.IsActiveScene(SceneNames.Lobby))
         {
+            // 방을 닫았는데도(CloseSessionToNewPlayers) 정식 맵 진행 중에 들어온 참가자는 아바타 없이 남는다 — 연결을 끊어 로비로 돌려보낸다.
+            if (runner.IsServer && player != runner.LocalPlayer && SceneUtilityHelper.IsActiveScene(SceneNames.Map))
+            {
+                Debug.LogWarning($"[NetworkManager] 게임 진행 중 참가한 플레이어의 연결을 끊습니다: {player}");
+                runner.Disconnect(player);
+            }
+
             return;
         }
 
