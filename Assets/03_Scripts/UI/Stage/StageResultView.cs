@@ -40,6 +40,10 @@ public sealed class StageResultView : MonoBehaviour
     private StageResultSnapshot _snapshot;
     private float _revealAt;
 
+    // 화면이 뜬 직후의 키 입력은 받지 않는다(달리던 손이 그대로 눌러 호스트가 의도 없이 전원을 로비로 보내지 않게).
+    private const float KeyAcceptDelaySeconds = 0.6f;
+    private float _keyAcceptAt;
+
     public bool IsShown
     {
         get { return _shown; }
@@ -174,11 +178,12 @@ public sealed class StageResultView : MonoBehaviour
         // 다른 코드가 커서를 다시 잠갔으면 푼다.
         GameplayInputBlocker.EnsureCursorFree();
 
-        if (!_returning)
+        // Space 는 점프·달리기와 겹쳐 받지 않는다. Enter 만, 화면이 뜨고 잠시 뒤부터.
+        if (!_returning && Time.unscaledTime >= _keyAcceptAt)
         {
             Keyboard keyboard = Keyboard.current;
 
-            if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
+            if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
             {
                 HandleReturnClicked();
             }
@@ -188,6 +193,7 @@ public sealed class StageResultView : MonoBehaviour
     private void Show()
     {
         _shown = true;
+        _keyAcceptAt = Time.unscaledTime + KeyAcceptDelaySeconds;
 
         if (!_populated)
         {
