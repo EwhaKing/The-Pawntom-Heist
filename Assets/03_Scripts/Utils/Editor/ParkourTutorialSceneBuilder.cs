@@ -143,7 +143,7 @@ public static class ParkourTutorialSceneBuilder
     }
 
     // 체력·스태미나 바. 기존 PlayerStatusUI 프리팹을 그대로 쓴다(로컬 플레이어를 스스로 찾는다).
-    private static void CreateHud()
+    internal static void CreateHud()
     {
         GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(StatusUiPrefabPath);
 
@@ -166,7 +166,7 @@ public static class ParkourTutorialSceneBuilder
         PrefabUtility.InstantiatePrefab(prefab, canvasObject.transform);
     }
 
-    private static void HangingBar(string name, Transform parent, Vector3 localPosition, float length, Material material)
+    internal static void HangingBar(string name, Transform parent, Vector3 localPosition, float length, Material material)
     {
         GameObject bar = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         bar.name = name;
@@ -196,7 +196,7 @@ public static class ParkourTutorialSceneBuilder
         return new GameObject(name).transform;
     }
 
-    private static GameObject Box(string name, Transform parent, Vector3 localPosition, Vector3 size, Material material)
+    internal static GameObject Box(string name, Transform parent, Vector3 localPosition, Vector3 size, Material material)
     {
         GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
         box.name = name;
@@ -207,7 +207,7 @@ public static class ParkourTutorialSceneBuilder
         return box;
     }
 
-    private static void Label(Transform parent, Vector3 localPosition, string text)
+    internal static void Label(Transform parent, Vector3 localPosition, string text)
     {
         GameObject label = new GameObject("Label");
         label.transform.SetParent(parent, false);
@@ -222,7 +222,7 @@ public static class ParkourTutorialSceneBuilder
         mesh.color = Color.white;
     }
 
-    private static Material NewMaterial(string name, Color color)
+    internal static Material NewMaterial(string name, Color color)
     {
         Shader shader = Shader.Find("Universal Render Pipeline/Lit");
         Material material = new Material(shader != null ? shader : Shader.Find("Standard")) { name = name };
@@ -239,7 +239,7 @@ public static class ParkourTutorialSceneBuilder
         light.shadows = LightShadows.Soft;
     }
 
-    private static void CreateBootstrap(Transform spawn)
+    internal static void CreateBootstrap(Transform spawn)
     {
         GameObject go = new GameObject("ParkourTutorialBootstrap");
         EnemyTestBootstrap bootstrap = go.AddComponent<EnemyTestBootstrap>();
