@@ -100,11 +100,11 @@ MonoBehaviour:
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_19
-    position: {x: 17.421, y: 0, z: -78.877}
+    position: {x: 17.421, y: 0, z: -82.05}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_20
-    position: {x: 38.181, y: 0, z: -70.614}
+    position: {x: 38.205, y: 0, z: -70.648}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   _keySpots:
@@ -194,7 +194,7 @@ MonoBehaviour:
     - {x: -26.072, y: 0, z: -30.392}
     - {x: -41.1, y: 0, z: -29}
     - {x: -49.5, y: 0, z: -29.4}
-    - {x: -60.5, y: 0, z: -29.4}
+    - {x: -54.25, y: 0, z: -29.4}
     - {x: -49.5, y: 0, z: -29.4}
     - {x: -41.1, y: 0, z: -29}
     loop: 1
@@ -225,7 +225,7 @@ MonoBehaviour:
     loop: 1
   - id: Route_13_West_B
     waypoints:
-    - {x: -53.396, y: 0, z: -52.807}
+    - {x: -53.396, y: 0, z: -53.057}
     - {x: -52.146, y: 0, z: -77.844}
     loop: 1
   - id: Route_14_Hall_Loop
@@ -251,15 +251,15 @@ MonoBehaviour:
     loop: 1
   - id: Route_15_Spiral
     waypoints:
-    - {x: 26.244, y: 0, z: -62.868}
-    - {x: 32.386, y: 0, z: -58.721}
-    - {x: 32.396, y: 0, z: -68.081}
-    - {x: 32.386, y: 0, z: -58.721}
+    - {x: 39.8, y: 0, z: -52}
+    - {x: 24.5, y: 0, z: -52}
+    - {x: 24.4, y: 0, z: -70}
+    - {x: 24.5, y: 0, z: -52}
     loop: 1
   _k9Spawns: []
   _brutusSpawns:
   - id: brutus_1
-    position: {x: 27.801, y: 0, z: -60.286}
+    position: {x: 25.389, y: 0, z: -58.853}
     yaw: 270
     patrolRadius: 20
   _doors:
@@ -449,7 +449,7 @@ MonoBehaviour:
     position: {x: -44.013, y: 1.2, z: -57.125}
   _powerPanels:
   - id: node_southhall
-    position: {x: 7.04, y: 0, z: -79.6}
+    position: {x: 7.04, y: 0, z: -82.05}
     unlockZoneId: Area_02
   - id: node_west
     position: {x: -30.744, y: 0, z: -31.403}
