@@ -2246,6 +2246,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RuleManager
   headquartersZone: {fileID: 1412057160}
   exitItemId: 1
+  departureCooldownSeconds: 0.5
+  hostLeaveDelaySeconds: 0.75
   _IsDepartureStarted:
     _value: 0
   _IsLevelCleared:
@@ -18245,6 +18247,7 @@ MonoBehaviour:
   possibleItemIds: 04000000
   spawnChance: 0.5
   yOffset: 0.5
+  _keyItemId: 10
   guaranteeAtLeastOneInScene: 1
   guaranteedMinimumInScene: 1
 --- !u!114 &615432766
@@ -22074,6 +22077,7 @@ MonoBehaviour:
   possibleItemIds: 02000000
   spawnChance: 0.5
   yOffset: 0.5
+  _keyItemId: 10
   guaranteeAtLeastOneInScene: 1
   guaranteedMinimumInScene: 1
 --- !u!114 &762841899
@@ -37266,6 +37270,10 @@ MonoBehaviour:
     RawGuidValue: 4ace5a4ca7806634cadc1adee19b173f
   _playerSpawnPoints:
   - {fileID: 117665129}
+  _k9Prefab:
+    RawGuidValue: 00000000000000000000000000000000
+  _brutusPrefab:
+    RawGuidValue: 00000000000000000000000000000000
 --- !u!4 &1209305851
 Transform:
   m_ObjectHideFlags: 0
@@ -40713,6 +40721,7 @@ MonoBehaviour:
   possibleItemIds: 03000000
   spawnChance: 0.5
   yOffset: 0.5
+  _keyItemId: 10
   guaranteeAtLeastOneInScene: 1
   guaranteedMinimumInScene: 1
 --- !u!114 &1312153863
@@ -55908,6 +55917,51 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1822234063}
   m_CullTransparentMesh: 1
+--- !u!1 &1825354290
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1825354292}
+  - component: {fileID: 1825354291}
+  m_Layer: 0
+  m_Name: ParkourRules
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1825354291
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825354290}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 105396cb25a64de48acfc47fbe9f5456, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ParkourRules
+  parkourEnabled: 0
+--- !u!4 &1825354292
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1825354290}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -103.14812, y: -0, z: 616.49304}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1830439780
 GameObject:
   m_ObjectHideFlags: 0
@@ -55945,6 +55999,7 @@ MonoBehaviour:
   possibleItemIds: 05000000
   spawnChance: 0.5
   yOffset: 0.5
+  _keyItemId: 10
   guaranteeAtLeastOneInScene: 1
   guaranteedMinimumInScene: 1
 --- !u!114 &1830439782
@@ -66365,3 +66420,4 @@ SceneRoots:
   - {fileID: 2138870736}
   - {fileID: 455051057}
   - {fileID: 524252764}
+  - {fileID: 1825354292}
