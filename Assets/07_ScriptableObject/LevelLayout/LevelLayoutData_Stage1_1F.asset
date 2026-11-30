@@ -279,7 +279,7 @@ MonoBehaviour:
     security: 0
     initialState: 0
   - id: Gate_04
-    position: {x: -18.725, y: 2.5, z: 27.575}
+    position: {x: -18.812, y: 2.5, z: 27.575}
     yaw: 0
     security: 0
     initialState: 0
@@ -379,12 +379,12 @@ MonoBehaviour:
     security: 0
     initialState: 1
   - id: door_20
-    position: {x: -27.125, y: 0, z: 18.125}
+    position: {x: -27.125, y: 0, z: 19}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_21
-    position: {x: -26.075, y: 0, z: -15.475}
+    position: {x: -28, y: 0, z: -15.475}
     yaw: 90
     security: 0
     initialState: 1
@@ -399,7 +399,7 @@ MonoBehaviour:
     security: 0
     initialState: 1
   - id: door_24
-    position: {x: -42.7, y: 0, z: -15.299999}
+    position: {x: -41.125, y: 0, z: -15.299999}
     yaw: 90
     security: 0
     initialState: 1
@@ -449,7 +449,7 @@ MonoBehaviour:
     position: {x: -44.013, y: 1.2, z: -57.125}
   _powerPanels:
   - id: node_southhall
-    position: {x: 7.04, y: 0, z: -82.05}
+    position: {x: 7.04, y: 0, z: -81.55}
     unlockZoneId: Area_02
   - id: node_west
     position: {x: -30.744, y: 0, z: -31.403}
