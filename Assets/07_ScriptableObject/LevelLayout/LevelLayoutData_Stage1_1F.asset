@@ -18,464 +18,446 @@ MonoBehaviour:
   _k9Count: 6
   _docking:
   - id: dock_1
-    position: {x: 13.085, y: 0, z: 42.3}
+    position: {x: 9.537, y: 0, z: 39.912}
     yaw: 180
   - id: dock_2
-    position: {x: 47.75, y: 0, z: -38.5}
+    position: {x: 45.5, y: 0, z: -40.85}
     yaw: 270
   - id: dock_3
-    position: {x: -21, y: 0, z: -88}
+    position: {x: -24.675, y: 0, z: -90.375}
     yaw: 0
   _itemSpots:
   - id: item_01
-    position: {x: -60, y: 0, z: 22}
+    position: {x: -61.884, y: 0, z: 20.623}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_02
-    position: {x: -35, y: 0, z: 26}
+    position: {x: -35.934, y: 0, z: 24.3}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_03
-    position: {x: -30, y: 0, z: 0}
+    position: {x: -30.744, y: 0, z: 0.401}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_04
-    position: {x: -55, y: 0, z: 5}
+    position: {x: -56.694, y: 0, z: 4.997}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_05
-    position: {x: -3, y: 0, z: 26}
+    position: {x: -2.717, y: 0, z: 24.3}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_06
-    position: {x: 30, y: 0, z: 28}
+    position: {x: 31.538, y: 0, z: 26.139}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_07
-    position: {x: 30, y: 0, z: 6}
+    position: {x: 31.538, y: 0, z: 5.916}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_08
-    position: {x: 50, y: 0, z: 0}
+    position: {x: 52.298, y: 0, z: 0.401}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_09
-    position: {x: -52, y: 0, z: -32}
+    position: {x: -53.58, y: 0, z: -29.013}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_10
-    position: {x: -30, y: 0, z: -28}
+    position: {x: -30.744, y: 0, z: -25.336}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_11
-    position: {x: 15, y: 0, z: -25}
+    position: {x: 15.967, y: 0, z: -22.579}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_12
-    position: {x: 40, y: 0, z: -30}
+    position: {x: 41.918, y: 0, z: -27.175}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_13
-    position: {x: -10, y: 0, z: -42}
+    position: {x: -13.72, y: 0, z: -43.761}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_14
-    position: {x: -55, y: 0, z: -72}
+    position: {x: -60.431, y: 0, z: -74.745}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_15
-    position: {x: -40, y: 0, z: -50}
+    position: {x: -44.861, y: 0, z: -52.024}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_16
-    position: {x: -30, y: 0, z: -60}
+    position: {x: -34.48, y: 0, z: -62.352}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_17
-    position: {x: -40, y: 0, z: -75}
+    position: {x: -44.861, y: 0, z: -77.844}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_18
-    position: {x: 0, y: 0, z: -58}
+    position: {x: -3.34, y: 0, z: -60.286}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_19
-    position: {x: 20, y: 0, z: -76}
+    position: {x: 17.421, y: 0, z: -78.877}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_20
-    position: {x: 40, y: 0, z: -68}
+    position: {x: 38.181, y: 0, z: -70.614}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   _keySpots:
   - id: key_01
-    position: {x: -57, y: 0, z: 30}
+    position: {x: -58.77, y: 0, z: 27.977}
   - id: key_02
-    position: {x: 50, y: 0, z: 24}
+    position: {x: 52.298, y: 0, z: 22.462}
   - id: key_03
-    position: {x: -55, y: 0, z: -62}
+    position: {x: -60.431, y: 0, z: -64.417}
   - id: key_04
-    position: {x: -35, y: 0, z: -64}
+    position: {x: -39.671, y: 0, z: -66.483}
   - id: key_05
-    position: {x: 37, y: 0, z: -26}
+    position: {x: 38.804, y: 0, z: -23.498}
   - id: key_06
-    position: {x: 28, y: 0, z: -66}
+    position: {x: 25.725, y: 0, z: -68.549}
   - id: key_07
-    position: {x: -40, y: 0, z: 2}
+    position: {x: -41.124, y: 0, z: 2.24}
   _patrolRoutes:
   - id: Route_01_NW_Hall
     waypoints:
-    - {x: -27.5, y: 0.08333111, z: 27.5}
-    - {x: -57, y: 0.08333111, z: 27.5}
-    - {x: -58.5, y: 0.08333111, z: -1.5}
-    - {x: -50.5, y: 0.08333111, z: -1.5}
-    - {x: -58.5, y: 0.08333111, z: -1.5}
-    - {x: -57, y: 0.08333111, z: 27.5}
+    - {x: -28.149, y: 0, z: 25.679}
+    - {x: -58.77, y: 0, z: 25.679}
+    - {x: -60.327003, y: 0, z: -0.97800064}
+    - {x: -52.023, y: 0, z: -0.97800064}
+    - {x: -60.327003, y: 0, z: -0.97800064}
+    - {x: -58.77, y: 0, z: 25.679}
     loop: 1
   - id: Route_02_Ring_Outer
     waypoints:
-    - {x: -46, y: 0.08333111, z: 15}
-    - {x: -16, y: 0.08333111, z: 15}
-    - {x: -15.5, y: 0.08333111, z: -11}
-    - {x: -18.51466, y: 0.08333111, z: -14.98534}
-    - {x: -43, y: 0.08333111, z: -16.5}
-    - {x: -18.51466, y: 0.08333111, z: -14.98534}
-    - {x: -15.5, y: 0.08333111, z: -11}
-    - {x: -16, y: 0.08333111, z: 15}
+    - {x: -47.352, y: 0, z: 14.189}
+    - {x: -16.211, y: 0, z: 14.189}
+    - {x: -15.692001, y: 0, z: -9.71}
+    - {x: -19.567, y: 0, z: -14.377}
+    - {x: -44.238, y: 0, z: -14.765}
+    - {x: -19.567, y: 0, z: -14.377}
+    - {x: -15.692001, y: 0, z: -9.71}
+    - {x: -16.211, y: 0, z: 14.189}
     loop: 1
   - id: Route_03_Ring_Inner
     waypoints:
-    - {x: -45.5, y: 0.08333111, z: 5}
-    - {x: -45.5, y: 0.08333111, z: 10.5}
-    - {x: -16.5, y: 0.08333111, z: 10.5}
-    - {x: -16.5, y: 0.08333111, z: -11}
-    - {x: -45.5, y: 0.08333111, z: -11}
-    - {x: -45.5, y: 0.08333111, z: -7}
-    - {x: -45.5, y: 0.08333111, z: -11}
-    - {x: -16.5, y: 0.08333111, z: -11}
-    - {x: -16.5, y: 0.08333111, z: 10.5}
-    - {x: -45.5, y: 0.08333111, z: 10.5}
+    - {x: -46.375, y: 0, z: 8.7}
+    - {x: -20.55, y: 0, z: 8.7}
+    - {x: -20.8, y: 0, z: -9.524999}
+    - {x: -46.375, y: 0, z: -9.524999}
     loop: 1
   - id: Route_04_Spine
     waypoints:
-    - {x: -7, y: 0.08333111, z: 17}
-    - {x: -7, y: 0.08333111, z: -12.5}
+    - {x: -6.869, y: 0, z: 16.027}
+    - {x: -6.869, y: 0, z: -11.089001}
     loop: 1
   - id: Route_05_NE_Room
     waypoints:
-    - {x: 21, y: 0.08333111, z: 26.5}
-    - {x: 36, y: 0.08333111, z: 27}
+    - {x: 22.196, y: 0, z: 24.76}
+    - {x: 37.766, y: 0, z: 25.219}
     loop: 1
   - id: Route_06_East_U
     waypoints:
-    - {x: 28.5, y: 0.08333111, z: 7}
-    - {x: 33.5, y: 0.08333111, z: -1}
-    - {x: 34, y: 0.08333111, z: -11.5}
-    - {x: 46.5, y: 0.08333111, z: -11.5}
-    - {x: 47, y: 0.08333111, z: 8.5}
-    - {x: 46.5, y: 0.08333111, z: -11.5}
-    - {x: 34, y: 0.08333111, z: -11.5}
-    - {x: 33.5, y: 0.08333111, z: -1}
+    - {x: 29.981, y: 0, z: 6.836}
+    - {x: 33.921, y: 0, z: -0.5180001}
+    - {x: 35.69, y: 0, z: -10.168999}
+    - {x: 48.665, y: 0, z: -10.168999}
+    - {x: 49.184, y: 0, z: 8.214}
+    - {x: 48.665, y: 0, z: -10.168999}
+    - {x: 35.69, y: 0, z: -10.168999}
+    - {x: 33.921, y: 0, z: -0.5180001}
     loop: 1
   - id: Route_07_Center_Down
     waypoints:
-    - {x: 11.5, y: 0.08333111, z: 0}
-    - {x: 11, y: 0.08333111, z: -20}
-    - {x: 11, y: 0.08333111, z: -41.5}
-    - {x: 11, y: 0.08333134, z: -53}
-    - {x: 11, y: 0.08333111, z: -41.5}
-    - {x: 11, y: 0.08333111, z: -20}
+    - {x: 12.334, y: 0, z: 0.401}
+    - {x: 11.815, y: 0, z: -17.983}
+    - {x: 8.078, y: 0, z: -43.245}
+    - {x: 8.078, y: 0, z: -55.122}
+    - {x: 8.078, y: 0, z: -43.245}
+    - {x: 11.815, y: 0, z: -17.983}
     loop: 1
   - id: Route_08_Leaf_U
     waypoints:
-    - {x: -17, y: 0.08333111, z: -32.5}
-    - {x: -17, y: 0.08333111, z: -17.5}
-    - {x: -5, y: 0.08333111, z: -14.5}
-    - {x: 6.7061367, y: 0.08333111, z: -17.310188}
-    - {x: 7, y: 0.08333111, z: -36}
-    - {x: 6.7061367, y: 0.08333111, z: -17.310188}
-    - {x: -5, y: 0.08333111, z: -14.5}
-    - {x: -17, y: 0.08333111, z: -17.5}
+    - {x: -16.8, y: 0, z: -34.25}
+    - {x: -16.3, y: 0, z: -17.8}
+    - {x: 5.575001, y: 0, z: -16.3}
+    - {x: 4.825001, y: 0, z: -36.125}
+    - {x: 5.575001, y: 0, z: -16.3}
+    - {x: -16.3, y: 0, z: -17.8}
     loop: 1
   - id: Route_09_StairRoom
     waypoints:
-    - {x: -25.5, y: 0.08333111, z: -33.5}
-    - {x: -40, y: 0.08333111, z: -28}
-    - {x: -50, y: 0.08333111, z: -27}
-    - {x: -51, y: 0.08333111, z: -33.5}
-    - {x: -59.5, y: 0.08333111, z: -33.5}
-    - {x: -59.5, y: 0.08333111, z: -23.5}
-    - {x: -51, y: 0.08333111, z: -23}
-    - {x: -59.5, y: 0.08333111, z: -23.5}
-    - {x: -59.5, y: 0.08333111, z: -33.5}
-    - {x: -51, y: 0.08333111, z: -33.5}
-    - {x: -50, y: 0.08333111, z: -27}
-    - {x: -40, y: 0.08333111, z: -28}
+    - {x: -26.072, y: 0, z: -30.392}
+    - {x: -41.1, y: 0, z: -29}
+    - {x: -49.5, y: 0, z: -29.4}
+    - {x: -60.5, y: 0, z: -29.4}
+    - {x: -49.5, y: 0, z: -29.4}
+    - {x: -41.1, y: 0, z: -29}
     loop: 1
   - id: Route_10_South_Corridor
     waypoints:
-    - {x: -13.5, y: 0.08333111, z: -41.5}
-    - {x: 11, y: 0.08333111, z: -41.5}
+    - {x: -17.353, y: 0, z: -43.245}
+    - {x: 8.077999, y: 0, z: -43.245}
     loop: 1
   - id: Route_11_E12_E10
     waypoints:
-    - {x: 32, y: 0.08333111, z: -30.5}
-    - {x: 34.5, y: 0.08333111, z: -37}
-    - {x: 34, y: 0.08333111, z: -40.5}
-    - {x: 17, y: 0.08333111, z: -41.5}
-    - {x: 16.5, y: 0.08333111, z: -39}
-    - {x: 17, y: 0.08333111, z: -41.5}
-    - {x: 34, y: 0.08333111, z: -40.5}
-    - {x: 34.5, y: 0.08333111, z: -37}
+    - {x: 33.614, y: 0, z: -27.634}
+    - {x: 36.209, y: 0, z: -32.609}
+    - {x: 31.953, y: 0, z: -41.962}
+    - {x: 14.306999, y: 0, z: -43.245}
+    - {x: 14.038, y: 0, z: -40.663}
+    - {x: 14.306999, y: 0, z: -43.245}
+    - {x: 31.953, y: 0, z: -41.962}
+    - {x: 36.209, y: 0, z: -32.609}
     loop: 1
   - id: Route_12_West_A
     waypoints:
-    - {x: -57, y: 0.08333111, z: -66.5}
-    - {x: -56, y: 0.08333111, z: -49.5}
-    - {x: -31, y: 0.08333111, z: -49}
-    - {x: -31, y: 0.08333111, z: -64.5}
-    - {x: -31, y: 0.08333111, z: -49}
-    - {x: -56, y: 0.08333111, z: -49.5}
+    - {x: -62.507, y: 0, z: -69.065}
+    - {x: -61.469, y: 0, z: -51.507}
+    - {x: -35.518, y: 0, z: -50.991}
+    - {x: -35.518, y: 0, z: -66.999}
+    - {x: -35.518, y: 0, z: -50.991}
+    - {x: -61.469, y: 0, z: -51.507}
     loop: 1
   - id: Route_13_West_B
     waypoints:
-    - {x: -47.5, y: 0.08333111, z: -51}
-    - {x: -47.5, y: 0.08333111, z: -75}
-    - {x: -30, y: 0.08333111, z: -75}
-    - {x: -47.5, y: 0.08333111, z: -75}
+    - {x: -53.396, y: 0, z: -52.807}
+    - {x: -52.146, y: 0, z: -77.844}
     loop: 1
   - id: Route_14_Hall_Loop
     waypoints:
-    - {x: 19.5, y: 0.08333134, z: -56.5}
-    - {x: 19.5, y: 0.08333134, z: -73.5}
-    - {x: 4, y: 0.08333134, z: -73.5}
-    - {x: -15.5, y: 0.08333111, z: -73.5}
-    - {x: -15.5, y: 0.08333111, z: -64.5}
-    - {x: -11, y: 0.08333111, z: -64.5}
-    - {x: -11, y: 0.08333111, z: -53}
-    - {x: 11, y: 0.08333134, z: -53}
-    - {x: 11, y: 0.08333134, z: -64}
-    - {x: -11, y: 0.08333111, z: -64.5}
-    - {x: 11, y: 0.08333134, z: -64}
-    - {x: 11, y: 0.08333134, z: -53}
-    - {x: -11, y: 0.08333111, z: -53}
-    - {x: -11, y: 0.08333111, z: -64.5}
-    - {x: -15.5, y: 0.08333111, z: -64.5}
-    - {x: -15.5, y: 0.08333111, z: -73.5}
-    - {x: 4, y: 0.08333134, z: -73.5}
-    - {x: 19.5, y: 0.08333134, z: -73.5}
+    - {x: 8, y: 0, z: -58.737}
+    - {x: 8, y: 0, z: -68.25}
+    - {x: 0.8119998, y: 0, z: -68.25}
+    - {x: -18.679, y: 0, z: -70.5}
+    - {x: -18.679, y: 0, z: -66.999}
+    - {x: -14.757999, y: 0, z: -66.999}
+    - {x: -14.757999, y: 0, z: -55.122}
+    - {x: 8.078, y: 0, z: -55.122}
+    - {x: 8.078, y: 0, z: -66.483}
+    - {x: -14.757999, y: 0, z: -66.999}
+    - {x: 8.078, y: 0, z: -66.483}
+    - {x: 8.078, y: 0, z: -55.122}
+    - {x: -14.757999, y: 0, z: -55.122}
+    - {x: -14.757999, y: 0, z: -66.999}
+    - {x: -18.679, y: 0, z: -66.999}
+    - {x: -18.679, y: 0, z: -70.5}
+    - {x: 0.8119998, y: 0, z: -68.25}
+    - {x: 8, y: 0, z: -68.25}
     loop: 1
   - id: Route_15_Spiral
     waypoints:
-    - {x: 28.5, y: 0.08333134, z: -60.5}
-    - {x: 32.489006, y: 0.08333134, z: -56}
-    - {x: 32.5, y: 0.08333134, z: -67}
-    - {x: 32.489006, y: 0.08333134, z: -56}
+    - {x: 26.244, y: 0, z: -62.868}
+    - {x: 32.386, y: 0, z: -58.721}
+    - {x: 32.396, y: 0, z: -68.081}
+    - {x: 32.386, y: 0, z: -58.721}
     loop: 1
   _k9Spawns: []
   _brutusSpawns:
   - id: brutus_1
-    position: {x: 30, y: 0, z: -58}
+    position: {x: 27.801, y: 0, z: -60.286}
     yaw: 270
     patrolRadius: 20
   _doors:
   - id: Gate_01
-    position: {x: 41.885, y: 2.5, z: 27.799995}
+    position: {x: 42.7, y: 2.5, z: 24.95}
     yaw: 90
     security: 0
     initialState: 0
   - id: Gate_02
-    position: {x: 49.680004, y: 2.5, z: 19.765}
+    position: {x: 50.837, y: 2.5, z: 15.5}
     yaw: 0
     security: 0
     initialState: 0
   - id: Gate_03
-    position: {x: 19.375, y: 2.5, z: 29.52}
+    position: {x: 14.086999, y: 2.5, z: 28.012001}
     yaw: 90
     security: 0
     initialState: 0
   - id: Gate_04
-    position: {x: -18.825, y: 2.5, z: 28.900002}
+    position: {x: -18.725, y: 2.5, z: 27.575}
     yaw: 0
     security: 0
     initialState: 0
-  - id: door_b01
-    position: {x: -26.615, y: 0, z: 19.900002}
+  - id: door_01
+    position: {x: 43.925003, y: 0, z: -9.875}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_02
+    position: {x: 35.087, y: 0, z: -19.15}
     yaw: 0
     security: 0
     initialState: 1
-  - id: door_b02
-    position: {x: -48.2, y: 0, z: -0.7649994}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_b03
-    position: {x: -5.175, y: 0, z: -17.08}
-    yaw: 0
-    security: 0
-    initialState: 0
-  - id: door_b04
-    position: {x: -58.705, y: 0, z: 16.3}
+  - id: door_03
+    position: {x: 32.812, y: 0, z: -35.6}
     yaw: 0
     security: 0
     initialState: 1
-  - id: door_b05
-    position: {x: -15.2, y: 0, z: -31.36}
-    yaw: 90
-    security: 0
-    initialState: 0
-  - id: door_b06
-    position: {x: 0.3900013, y: 0, z: 1.3899994}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_b07
-    position: {x: 18.075, y: 0, z: -2.7600002}
+  - id: door_04
+    position: {x: 31.5, y: 0, z: -3.3999996}
     yaw: 0
     security: 0
     initialState: 1
-  - id: door_b08
-    position: {x: -44.8, y: 0, z: -26.425}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_b09
-    position: {x: 34.075, y: 0, z: -2.7600002}
-    yaw: 0
-    security: 0
-    initialState: 1
-  - id: door_b10
-    position: {x: -19.35, y: 0, z: -24.72}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_b11
-    position: {x: 0.3900013, y: 0, z: -8.67}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_b12
-    position: {x: 4.750001, y: 0, z: -22.55}
-    yaw: 90
-    security: 0
-    initialState: 0
-  - id: door_b13
-    position: {x: 43.850002, y: 0, z: -2.795}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_e01
-    position: {x: -50, y: 0, z: -51.875}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_e02
-    position: {x: -45.5, y: 0, z: -49.375}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_e03
-    position: {x: -31.625, y: 0, z: -54.75}
-    yaw: 0
-    security: 0
-    initialState: 1
-  - id: door_e04
-    position: {x: -35.75, y: 0, z: -75.125}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_e05
-    position: {x: -24.25, y: 0, z: -64.375}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_e06
-    position: {x: 4.750001, y: 0, z: -41.875}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_e07
-    position: {x: -12.125, y: 0, z: -46.5}
-    yaw: 0
-    security: 0
-    initialState: 1
-  - id: door_e08
-    position: {x: 7.375001, y: 0, z: -46.5}
-    yaw: 0
-    security: 0
-    initialState: 1
-  - id: door_e09
-    position: {x: 28.125, y: 0, z: -46.5}
+  - id: door_05
+    position: {x: 26.775002, y: 0, z: -48.375}
     yaw: 0
     security: 0
     initialState: 0
-  - id: door_e10
-    position: {x: 16.375, y: 0, z: -37.5}
+  - id: door_06
+    position: {x: 14.961999, y: 0, z: -39.1}
     yaw: 0
     security: 0
     initialState: 1
-  - id: door_e11
-    position: {x: 35.875, y: 0, z: -18}
-    yaw: 0
-    security: 0
-    initialState: 1
-  - id: door_e12
-    position: {x: 33.875, y: 0, z: -34.5}
-    yaw: 0
-    security: 0
-    initialState: 1
-  - id: door_n01
-    position: {x: -49.69, y: 0, z: 26.05}
+  - id: door_07
+    position: {x: 17.325, y: 0, z: 0.79999924}
     yaw: 90
     security: 0
     initialState: 1
-  - id: door_n02
-    position: {x: -7.1499996, y: 0, z: 21}
+  - id: door_08
+    position: {x: 12.512, y: 0, z: -3.3999996}
     yaw: 0
     security: 0
     initialState: 1
-  - id: door_n03
-    position: {x: -41.7, y: 0, z: -16.275}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_n04
-    position: {x: -25.6, y: 0, z: -16.275}
-    yaw: 90
-    security: 0
-    initialState: 1
-  - id: door_n05
-    position: {x: 10.0199995, y: 0, z: -2.7600002}
+  - id: door_09
+    position: {x: 7.175, y: 0, z: -48.375}
     yaw: 0
     security: 0
     initialState: 1
-  - id: door_n06
-    position: {x: 43.850002, y: 0, z: -11.5}
+  - id: door_10
+    position: {x: 1.9250002, y: 0, z: -24.487}
     yaw: 90
+    security: 0
+    initialState: 0
+  - id: door_11
+    position: {x: 1.9250002, y: 0, z: -43.212}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_12
+    position: {x: -1.0500002, y: 0, z: 0.01199913}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_13
+    position: {x: -1.0500002, y: 0, z: -10.837}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_14
+    position: {x: -6.825, y: 0, z: 19}
+    yaw: 0
+    security: 0
+    initialState: 1
+  - id: door_15
+    position: {x: -6.7370005, y: 0, z: -15.125}
+    yaw: 0
+    security: 0
+    initialState: 0
+  - id: door_16
+    position: {x: -6.6499996, y: 0, z: -19.15}
+    yaw: 0
+    security: 0
+    initialState: 1
+  - id: door_17
+    position: {x: -14.875, y: 0, z: -48.375}
+    yaw: 0
+    security: 0
+    initialState: 1
+  - id: door_18
+    position: {x: -14.875, y: 0, z: -32.188}
+    yaw: 90
+    security: 0
+    initialState: 0
+  - id: door_19
+    position: {x: -19.075, y: 0, z: -26.325}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_20
+    position: {x: -27.125, y: 0, z: 18.125}
+    yaw: 0
+    security: 0
+    initialState: 1
+  - id: door_21
+    position: {x: -26.075, y: 0, z: -15.475}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_22
+    position: {x: -28, y: 0, z: -67.1}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_23
+    position: {x: -35.875, y: 0, z: -57.125}
+    yaw: 0
+    security: 0
+    initialState: 1
+  - id: door_24
+    position: {x: -42.7, y: 0, z: -15.299999}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_25
+    position: {x: -48.125, y: 0, z: -30}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_26
+    position: {x: -50.575, y: 0, z: -51.35}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_27
+    position: {x: -50.575, y: 0, z: -1.0380001}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_28
+    position: {x: -52.325, y: 0, z: 25.3}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_29
+    position: {x: -55.3, y: 0, z: -54.237}
+    yaw: 90
+    security: 0
+    initialState: 1
+  - id: door_30
+    position: {x: -59.062, y: 0, z: -11.274999}
+    yaw: 0
+    security: 0
+    initialState: 1
+  - id: door_31
+    position: {x: -61.338, y: 0, z: 15.5}
+    yaw: 0
     security: 0
     initialState: 1
   _vents:
-  - id: vent_01_East
-    position: {x: 37.87, y: 1.2, z: 4}
-  - id: vent_02_West
-    position: {x: -37.75, y: 1.2, z: 9}
-  - id: vent_03_DuctTop
-    position: {x: -21, y: 1.2, z: -43}
-  - id: vent_04_DuctBottom
-    position: {x: -21, y: 1.2, z: -54.75}
-  - id: vent_05_SouthRooms
-    position: {x: -39.5, y: 1.2, z: -54.75}
+  - id: vent_01
+    position: {x: 38.325, y: 1.2, z: 3.95}
+  - id: vent_02
+    position: {x: -22.4, y: 1.2, z: -45.05}
+  - id: vent_03
+    position: {x: -38.763, y: 1.2, z: 10.25}
+  - id: vent_04
+    position: {x: -44.013, y: 1.2, z: -57.125}
   _powerPanels:
   - id: node_southhall
-    position: {x: 10, y: 0, z: -78}
+    position: {x: 7.04, y: 0, z: -79.6}
     unlockZoneId: Area_02
   - id: node_west
-    position: {x: -30, y: 0, z: -34.6}
+    position: {x: -30.744, y: 0, z: -31.403}
     unlockZoneId: Area_01
   _zones:
   - id: Area_01
   - id: Area_02
   _vaults:
   - id: Vault_Leaf
-    position: {x: -5.2, y: 0, z: -27}
+    position: {x: -6.125, y: 0, z: -28.425}
     yaw: 0
