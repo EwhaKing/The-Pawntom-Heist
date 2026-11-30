@@ -55,6 +55,13 @@ namespace Fusion
     Tick _initial;
     CharacterController _controller;
 
+    /// <summary>떨어질 때 중력 배율. 상승 중력을 바꿔도 낙하 가속도는 유지하려고 PlayerController 가 맞춘다.</summary>
+    public float FallMultiplier
+    {
+      get => fallMultiplier;
+      set => fallMultiplier = value;
+    }
+
     public Vector3 Velocity
     {
       get => Data.Velocity;

@@ -393,6 +393,7 @@ GameObject:
   - component: {fileID: 496279426571805133}
   - component: {fileID: 4455241085619077530}
   - component: {fileID: 6581930247735120417}
+  - component: {fileID: 2006678827724056929}
   m_Layer: 0
   m_Name: player
   m_TagString: Untagged
@@ -510,7 +511,8 @@ MonoBehaviour:
   weightSlowPerUnit: 0.06
   minWeightSpeedRatio: 0.5
   jumpHeight: 0.9
-  jumpRiseSeconds: 0.38
+  jumpRiseSeconds: 0.26
+  fallAcceleration: 31.2
   deriveGravityFromJump: 1
   jumpCutMultiplier: 0.45
   _enemyContactDamage: 25
@@ -827,7 +829,18 @@ MonoBehaviour:
   wallJumpSpeed: 2.5
   climbHopHeight: 0.45
   launchLockSeconds: 0.3
+  launchGravity: 12.47
   launchFallMultiplier: 2.5
+  wallRunMinSpeed: 2.4
+  wallRunSeconds: 1.2
+  wallRunSpeed: 3.2
+  wallRunEntryLift: 7
+  wallRunGravityScale: 0.05
+  wallRunProbeDistance: 0.6
+  wallRunMaxAngle: 50
+  wallRunCoyoteSeconds: 0.15
+  wallRunJumpHeight: 0.7
+  wallRunJumpPush: 2.5
   ledgeSearchHeight: 0.6
   mantleSeconds: 0.35
   minFloorNormalY: 0.7
@@ -838,6 +851,23 @@ MonoBehaviour:
   barJumpHeight: 0.3
   barJumpForwardSpeed: 2.5
   _Mode: 0
+--- !u!114 &2006678827724056929
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3099201701710747045}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db5092d7ea2984e4f84c3b18730f495c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WallRunTiltView
+  cameraPivot: {fileID: 7023570251610067189}
+  bodyModel: {fileID: 6837017897116820482}
+  cameraTiltDegrees: 12
+  bodyTiltDegrees: 25
+  tiltSharpness: 10
 --- !u!1 &3728135926575439726
 GameObject:
   m_ObjectHideFlags: 0

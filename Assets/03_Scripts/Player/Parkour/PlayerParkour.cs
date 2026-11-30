@@ -9,6 +9,7 @@ public enum ParkourMode : byte
     BarHang = 2,   // 철봉에 매달림
     Mantle = 3,    // 벽 끝(턱)을 넘어 위로 올라섬
     Launch = 4,    // 벽 차기·철봉 도약 직후. 잠깐 공중 조작을 막아 도약 속도를 지킨다
+    WallRun = 5,   // 옆벽 달리기: 달리다 뛰어 옆벽에 닿으면 정해진 시간 동안 벽을 따라 달린다
 }
 
 /// <summary>
@@ -19,6 +20,10 @@ public enum ParkourMode : byte
 ///       그 뒤 WASD 로 오르내리고 옆으로 이동, 꼭대기에 닿으면 턱 위로 올라선다.</item>
 /// <item>벽에서 Space: 벽을 보고 있으면 위로 짧게 도약(W 를 누르고 있으면 다시 붙는다) — 손 닿는 높이에 턱이 있으면 바로 올라선다.
 ///       옆이나 반대쪽을 보고 있으면 시선 방향으로 벽을 차고 떨어진다.</item>
+/// <item>옆벽 달리기: 달리던 속도로 뛰어 옆(좌/우)에 벽을 두고 W 를 누르고 있으면 벽을 따라 달린다.
+///       붙는 순간 높이가 멈추고 서서히 내려가며, <see cref="wallRunSeconds"/> 동안만 버티고 그 뒤에는 떨어진다.
+///       도중에(또는 떨어진 직후 <see cref="wallRunCoyoteSeconds"/> 안에) Space 면 벽을 차고 반대쪽 위로 뛴다.
+///       같은 벽은 착지 전까지 다시 타지 않는다(반대편 벽으로 이어 타기는 된다).</item>
 /// <item>공중에서 손 근처에 <see cref="ParkourBar"/>(철봉)가 있으면 자동으로 매달린다. 철봉 바로 아래에 가만히 매달리고
 ///       (대롱대롱 흔들림은 애니메이션 몫 — Animator 의 ParkourMode = 2), A/D 옆 이동, Space 로 시선 방향 도약.</item>
 /// </list>
@@ -69,8 +74,44 @@ public class PlayerParkour : NetworkBehaviour
     [Tooltip("도약 직후 이 시간(초) 동안 공중 조작을 막는다(조작이 도약 속도를 바로 덮어쓰지 않게)")]
     [SerializeField, Min(0f)] private float launchLockSeconds = 0.3f;
 
-    [Tooltip("도약 중 낙하 중력 배율. NetworkCharacterController.fallMultiplier 와 맞춘다")]
+    [Tooltip("벽 차기·철봉 도약 포물선의 중력(m/s²). 일반 점프는 상승을 빠르게 바꿨지만(PlayerController) 파쿠르 도약 거리는\n" +
+             "철봉 간격에 맞춰져 있어 예전 값(점프 0.9m·상승 0.38초 → 12.47)을 따로 유지한다")]
+    [SerializeField, Min(0.1f)] private float launchGravity = 12.47f;
+
+    [Tooltip("도약 중 낙하 중력 배율(launchGravity 기준)")]
     [SerializeField, Min(1f)] private float launchFallMultiplier = 2.5f;
+
+    [Header("Wall Run (옆벽 달리기)")]
+    [Tooltip("이 수평 속도(m/s) 이상으로 달리다 뛰어야 옆벽을 탄다. 걷기 1.3 · 달리기 3.2 사이")]
+    [SerializeField, Min(0f)] private float wallRunMinSpeed = 2.4f;
+
+    [Tooltip("옆벽을 타고 버티는 시간(초). 지나면 떨어진다")]
+    [SerializeField, Min(0.05f)] private float wallRunSeconds = 1.2f;
+
+    [Tooltip("벽을 따라 달리는 속도 하한(m/s). 들어올 때 속도가 더 빠르면 그 속도를 유지한다")]
+    [SerializeField, Min(0f)] private float wallRunSpeed = 3.2f;
+
+    [Tooltip("탈 때 올라가던 속도의 상한(m/s). 점프하며 붙으면 그 상승은 일반 중력으로 이어지고(점프 최고점까지), 그 뒤부터 서서히 내려간다.\n" +
+             "떨어지던 중에 붙으면 0 에서 시작한다(Vholume: 점프해서 벽에 붙고, 타는 동안 높이가 조금씩 줄어든다)")]
+    [SerializeField, Min(0f)] private float wallRunEntryLift = 7f;
+
+    [Tooltip("옆벽을 타는 동안(최고점 이후) 내려가는 중력 배율(일반 중력 대비). 작을수록 수평으로 오래 달린다")]
+    [SerializeField, Range(0f, 1f)] private float wallRunGravityScale = 0.05f;
+
+    [Tooltip("몸 반지름 바깥으로 이 거리(m) 안에 옆벽이 있으면 탄다. 정면 벽 잡기보다 넉넉하게 — 벽에 딱 붙어 달리지 않아도 되게")]
+    [SerializeField, Min(0f)] private float wallRunProbeDistance = 0.6f;
+
+    [Tooltip("이동 방향과 벽면이 이루는 각도(도)가 이보다 작아야 탄다(벽과 나란히 달려야 함)")]
+    [SerializeField, Range(0f, 90f)] private float wallRunMaxAngle = 50f;
+
+    [Tooltip("벽에서 떨어진(시간 끝·W 뗌·벽 끝) 직후 이 시간(초) 안에 Space 를 눌러도 벽 차기가 된다(Vholume 의 coyote time)")]
+    [SerializeField, Min(0f)] private float wallRunCoyoteSeconds = 0.15f;
+
+    [Tooltip("옆벽 차기 높이(m)")]
+    [SerializeField, Min(0f)] private float wallRunJumpHeight = 0.7f;
+
+    [Tooltip("옆벽 차기 때 벽 반대쪽으로 밀어내는 속도(m/s)")]
+    [SerializeField, Min(0f)] private float wallRunJumpPush = 2.5f;
 
     [Header("Ledge")]
     [Tooltip("머리 위 이 높이(m)까지 올라설 턱을 찾는다")]
@@ -102,6 +143,9 @@ public class PlayerParkour : NetworkBehaviour
     [SerializeField, Min(0f)] private float barJumpForwardSpeed = 2.5f;
 
     [Networked] public ParkourMode Mode { get; private set; }
+
+    /// <summary>옆벽 달리기 중 벽이 있는 쪽. +1 = 오른쪽, -1 = 왼쪽, 0 = 옆벽을 타고 있지 않음. 연출(<see cref="WallRunTiltView"/>)용.</summary>
+    public float WallRunSide => Mode != ParkourMode.WallRun ? 0f : (Vector3.Dot(transform.right, WallNormal) < 0f ? 1f : -1f);
     [Networked] private Vector3 WallNormal { get; set; }
     [Networked] private NetworkBool MoveLatched { get; set; } // true = 붙을 때 누르고 있던 이동 입력을 아직 떼지 않았다
     [Networked] private Vector3 BarCenter { get; set; }
@@ -114,6 +158,11 @@ public class PlayerParkour : NetworkBehaviour
     [Networked] private float MantleElapsed { get; set; }
     [Networked] private TickTimer LaunchTimer { get; set; }
     [Networked] private TickTimer RegrabTimer { get; set; }
+    [Networked] private TickTimer WallRunTimer { get; set; }
+    [Networked] private Vector3 WallRunDirection { get; set; } // 벽을 따라 달리는 수평 방향(단위 벡터)
+    [Networked] private float WallRunCurrentSpeed { get; set; }
+    [Networked] private Vector3 LastWallRunNormal { get; set; } // 착지 전까지 같은 벽은 다시 타지 않는다. zero = 없음
+    [Networked] private TickTimer WallRunCoyoteTimer { get; set; } // 벽에서 막 떨어진 뒤 벽 차기를 받아 주는 시간
 
     private const float MantleRiseFraction = 0.6f;
     private const float MoveReleaseThreshold = 0.1f;
@@ -138,8 +187,23 @@ public class PlayerParkour : NetworkBehaviour
     /// </summary>
     public bool Simulate(NetworkInputData input, NetworkButtons pressed)
     {
+        // 씬 스위치(ParkourRules)로 꺼져 있으면 붙어 있던 상태도 풀고 일반 이동에 맡긴다.
+        if (!ParkourRules.IsEnabled)
+        {
+            ResetState();
+            return false;
+        }
+
         bool jumpPressed = pressed.IsSet(InputButton.Jump);
         Vector2 move = Vector2.ClampMagnitude(input.Move, 1f);
+
+        // 옆벽에서 막 떨어진 직후의 Space 도 벽 차기로 받아 준다.
+        if (Mode == ParkourMode.None && jumpPressed && !_ncc.Grounded &&
+            !WallRunCoyoteTimer.ExpiredOrNotRunning(Runner) && TryPayJump())
+        {
+            WallRunKick();
+            return true;
+        }
 
         if (Mode == ParkourMode.None || Mode == ParkourMode.Launch)
         {
@@ -162,6 +226,7 @@ public class PlayerParkour : NetworkBehaviour
             case ParkourMode.WallCling: TickWall(jumpPressed, move); break;
             case ParkourMode.BarHang: TickBar(jumpPressed, move); break;
             case ParkourMode.Mantle: TickMantle(); break;
+            case ParkourMode.WallRun: TickWallRun(jumpPressed, move); break;
         }
 
         return true;
@@ -188,6 +253,8 @@ public class PlayerParkour : NetworkBehaviour
         if (_ncc.Grounded)
         {
             SkipLastBar = false;
+            LastWallRunNormal = Vector3.zero;
+            WallRunCoyoteTimer = TickTimer.None;
             return false;
         }
 
@@ -196,7 +263,7 @@ public class PlayerParkour : NetworkBehaviour
             return false;
         }
 
-        return TryGrabBarAtHands() || TryGrabWall(move);
+        return TryGrabBarAtHands() || TryStartWallRun(move) || TryGrabWall(move);
     }
 
     private bool CanHold()
@@ -439,6 +506,148 @@ public class PlayerParkour : NetworkBehaviour
         }
     }
 
+    // ───────────────────────── 옆벽 달리기 ─────────────────────────
+
+    private bool TryStartWallRun(Vector2 move)
+    {
+        // 앞으로(W) 달리는 중이어야 한다. 제자리에서 뛰거나 옆·뒤로 움직일 때는 타지 않는다.
+        if (move.y <= 0.5f)
+        {
+            return false;
+        }
+
+        Vector3 velocity = _ncc.Velocity;
+        Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
+        float speed = horizontal.magnitude;
+
+        if (speed < wallRunMinSpeed)
+        {
+            return false;
+        }
+
+        float reach = BodyRadius + wallRunProbeDistance;
+
+        if (!ProbeWall(BodyCenter, transform.right, reach, out RaycastHit hit) &&
+            !ProbeWall(BodyCenter, -transform.right, reach, out hit))
+        {
+            return false;
+        }
+
+        Vector3 normal = Flat(hit.normal);
+
+        if (LastWallRunNormal != Vector3.zero && Vector3.Dot(normal, LastWallRunNormal) > 0.9f)
+        {
+            return false; // 방금 탔던 벽
+        }
+
+        // 벽과 나란히 달리고 있어야 한다(정면으로 들이받는 건 정면 벽 오르기 몫).
+        Vector3 along = Vector3.ProjectOnPlane(horizontal, normal);
+
+        if (along.sqrMagnitude < 1e-4f || Vector3.Angle(horizontal, along) > wallRunMaxAngle)
+        {
+            return false;
+        }
+
+        WallNormal = normal;
+        WallRunDirection = along.normalized;
+        WallRunCurrentSpeed = Mathf.Max(speed, wallRunSpeed);
+        WallRunTimer = TickTimer.CreateFromSeconds(Runner, wallRunSeconds);
+        LastWallRunNormal = normal;
+        Enter(ParkourMode.WallRun);
+
+        _ncc.Velocity = WallRunDirection * WallRunCurrentSpeed + Vector3.up * Mathf.Clamp(velocity.y, 0f, wallRunEntryLift);
+        _ncc.Grounded = false;
+        return true;
+    }
+
+    private void TickWallRun(bool jumpPressed, Vector2 move)
+    {
+        if (!CanHold())
+        {
+            EndWallRun();
+            return;
+        }
+
+        Vector3 normal = WallNormal;
+
+        if (jumpPressed && TryPayJump())
+        {
+            WallRunKick();
+            return;
+        }
+
+        // 시간이 다 됐거나 W 를 뗐으면 벽에서 떨어진다.
+        if (WallRunTimer.ExpiredOrNotRunning(Runner) || move.y <= 0.1f)
+        {
+            EndWallRun();
+            return;
+        }
+
+        float dt = Runner.DeltaTime;
+        Vector3 velocity = WallRunDirection * WallRunCurrentSpeed;
+        // 올라가는 동안은 일반 중력(점프 최고점까지만), 내려가기 시작하면 약한 중력으로 서서히 높이를 잃는다.
+        float vertical = _ncc.Velocity.y;
+        vertical -= Mathf.Abs(_ncc.gravity) * (vertical > 0f ? 1f : wallRunGravityScale) * dt;
+        velocity.y = vertical;
+
+        Vector3 before = transform.position;
+        _cc.Move(velocity * dt);
+
+        if (_cc.isGrounded)
+        {
+            // 벽을 타다 바닥에 내려섰다.
+            ResetState();
+            _ncc.Velocity = (transform.position - before) * Runner.TickRate;
+            _ncc.Grounded = true;
+            return;
+        }
+
+        if (!ProbeWall(BodyCenter, -normal, BodyRadius + wallRunProbeDistance + 0.1f, out RaycastHit hit))
+        {
+            // 벽이 끝났다 → 달리던 속도 그대로 날아간다.
+            _ncc.Velocity = (transform.position - before) * Runner.TickRate;
+            EndWallRun();
+            return;
+        }
+
+        // 벽에 붙여 두고, 휘거나 꺾인 벽도 따라가게 방향을 갱신한다.
+        normal = Flat(hit.normal);
+        WallNormal = normal;
+        _cc.Move(-normal * (hit.distance - (BodyRadius + wallGap)));
+
+        Vector3 along = Vector3.ProjectOnPlane(WallRunDirection, normal);
+
+        if (along.sqrMagnitude > 1e-4f)
+        {
+            WallRunDirection = along.normalized;
+        }
+
+        Vector3 moved = (transform.position - before) * Runner.TickRate;
+        moved.y = vertical; // 벽 쪽 보정 이동이 세로 속도를 흔들지 않게
+        _ncc.Velocity = moved;
+        _ncc.Grounded = false;
+    }
+
+    /// <summary>벽을 차고 달리던 방향 + 벽 반대쪽 위로 뛴다.</summary>
+    private void WallRunKick()
+    {
+        Vector3 kick = WallRunDirection * WallRunCurrentSpeed + WallNormal * wallRunJumpPush +
+                       Vector3.up * JumpSpeed(wallRunJumpHeight);
+        WallRunCoyoteTimer = TickTimer.None;
+        Launch(kick, false);
+    }
+
+    /// <summary>옆벽에서 떨어진다. 수평 속도는 남겨 자연스럽게 포물선으로 떨어지게 한다.</summary>
+    private void EndWallRun()
+    {
+        Vector3 velocity = _ncc.Velocity;
+        ResetState();
+        WallRunTimer = TickTimer.None;
+        WallRunCoyoteTimer = TickTimer.CreateFromSeconds(Runner, wallRunCoyoteSeconds);
+        RegrabTimer = TickTimer.CreateFromSeconds(Runner, regrabCooldown);
+        _ncc.Velocity = new Vector3(velocity.x, Mathf.Min(velocity.y, 0f), velocity.z);
+    }
+
     // ───────────────────────── 철봉 ─────────────────────────
 
     private void TickBar(bool jumpPressed, Vector2 move)
@@ -508,8 +717,7 @@ public class PlayerParkour : NetworkBehaviour
     {
         float dt = Runner.DeltaTime;
         Vector3 velocity = _ncc.Velocity;
-        float gravity = Mathf.Abs(_ncc.gravity);
-        velocity.y -= gravity * (velocity.y > 0f ? 1f : launchFallMultiplier) * dt;
+        velocity.y -= launchGravity * (velocity.y > 0f ? 1f : launchFallMultiplier) * dt;
 
         Vector3 before = transform.position;
         _cc.Move(velocity * dt);
@@ -537,7 +745,7 @@ public class PlayerParkour : NetworkBehaviour
 
     private float JumpSpeed(float height)
     {
-        return Mathf.Sqrt(2f * Mathf.Abs(_ncc.gravity) * height);
+        return Mathf.Sqrt(2f * launchGravity * height);
     }
 
     // ───────────────────────── 판정 도우미 ─────────────────────────
