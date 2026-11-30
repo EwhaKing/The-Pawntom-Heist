@@ -491,7 +491,7 @@ RectTransform:
   m_GameObject: {fileID: 3933644916055279329}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1225267968426817659}
@@ -524,6 +524,11 @@ MonoBehaviour:
   staminaSlider: {fileID: 9098453031619997607}
   staminaText: {fileID: 6826003450389259901}
   searchInterval: 0.25
+  healthFollowSpeed: 14
+  chipHoldSeconds: 0.45
+  chipDrainPerSecond: 0.8
+  chipColor: {r: 1, g: 0.85, b: 0.75, a: 0.9}
+  hitTextColor: {r: 1, g: 0.3, b: 0.25, a: 1}
 --- !u!1 &5024967341685252345
 GameObject:
   m_ObjectHideFlags: 0
