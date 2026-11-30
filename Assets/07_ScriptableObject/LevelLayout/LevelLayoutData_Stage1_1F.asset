@@ -18,13 +18,13 @@ MonoBehaviour:
   _k9Count: 6
   _docking:
   - id: dock_1
-    position: {x: 9.537, y: 0, z: 39.912}
+    position: {x: 10, y: 0, z: 40}
     yaw: 180
   - id: dock_2
-    position: {x: 45.5, y: 0, z: -40.85}
+    position: {x: 46, y: 0, z: -41.5}
     yaw: 270
   - id: dock_3
-    position: {x: -24.675, y: 0, z: -90.375}
+    position: {x: -25, y: 0, z: -90}
     yaw: 0
   _itemSpots:
   - id: item_01
@@ -72,7 +72,7 @@ MonoBehaviour:
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_12
-    position: {x: 41.918, y: 0, z: -27.175}
+    position: {x: 42.201, y: 0, z: -27.175}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_13
@@ -100,7 +100,7 @@ MonoBehaviour:
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_19
-    position: {x: 17.421, y: 0, z: -82.05}
+    position: {x: 17.421, y: 0, z: -82.201}
     allowedItemIds: 02000000030000000400000005000000
     spawnChance: 0.6
   - id: item_20
@@ -145,10 +145,10 @@ MonoBehaviour:
     loop: 1
   - id: Route_03_Ring_Inner
     waypoints:
-    - {x: -46.375, y: 0, z: 8.7}
-    - {x: -20.55, y: 0, z: 8.7}
-    - {x: -20.8, y: 0, z: -9.524999}
-    - {x: -46.375, y: 0, z: -9.524999}
+    - {x: -46.375, y: 0, z: 8.499}
+    - {x: -20.55, y: 0, z: 8.499}
+    - {x: -20.8, y: 0, z: -9.499}
+    - {x: -46.375, y: 0, z: -9.499}
     loop: 1
   - id: Route_04_Spine
     waypoints:
@@ -183,11 +183,11 @@ MonoBehaviour:
   - id: Route_08_Leaf_U
     waypoints:
     - {x: -16.8, y: 0, z: -34.25}
-    - {x: -16.3, y: 0, z: -17.8}
-    - {x: 5.575001, y: 0, z: -16.3}
+    - {x: -16.275, y: 0, z: -17.833}
+    - {x: 5.709999, y: 0, z: -16.138}
     - {x: 4.825001, y: 0, z: -36.125}
-    - {x: 5.575001, y: 0, z: -16.3}
-    - {x: -16.3, y: 0, z: -17.8}
+    - {x: 5.709999, y: 0, z: -16.138}
+    - {x: -16.275, y: 0, z: -17.833}
     loop: 1
   - id: Route_09_StairRoom
     waypoints:
@@ -264,192 +264,184 @@ MonoBehaviour:
     patrolRadius: 20
   _doors:
   - id: Gate_01
-    position: {x: 42.7, y: 2.5, z: 24.95}
+    position: {x: 43, y: 2.5, z: 25.5}
     yaw: 90
     security: 0
     initialState: 0
   - id: Gate_02
-    position: {x: 50.837, y: 2.5, z: 15.5}
+    position: {x: 51.500004, y: 2.5, z: 16}
     yaw: 0
     security: 0
     initialState: 0
   - id: Gate_03
-    position: {x: 14.086999, y: 2.5, z: 28.012001}
+    position: {x: 15.000001, y: 2.5, z: 28.5}
     yaw: 90
     security: 0
     initialState: 0
   - id: Gate_04
-    position: {x: -18.812, y: 2.5, z: 27.575}
+    position: {x: -18.5, y: 2.5, z: 28}
     yaw: 0
     security: 0
     initialState: 0
   - id: door_01
-    position: {x: 43.925003, y: 0, z: -9.875}
+    position: {x: 43, y: 0, z: -10}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_02
-    position: {x: 35.087, y: 0, z: -19.15}
+    position: {x: 35, y: 0, z: -20}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_03
-    position: {x: 32.812, y: 0, z: -35.6}
+    position: {x: 33, y: 0, z: -36}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_04
-    position: {x: 31.5, y: 0, z: -3.3999996}
+    position: {x: 31, y: 0, z: -3}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_05
-    position: {x: 26.775002, y: 0, z: -48.375}
+    position: {x: 27, y: 0, z: -48}
     yaw: 0
     security: 0
     initialState: 0
   - id: door_06
-    position: {x: 14.961999, y: 0, z: -39.1}
+    position: {x: 15.000001, y: 0, z: -38}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_07
-    position: {x: 17.325, y: 0, z: 0.79999924}
+    position: {x: 18, y: 0, z: 1}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_08
-    position: {x: 12.512, y: 0, z: -3.3999996}
+    position: {x: 12.500001, y: 0, z: -3}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_09
-    position: {x: 7.175, y: 0, z: -48.375}
+    position: {x: 7.000001, y: 0, z: -48}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_10
-    position: {x: 1.9250002, y: 0, z: -24.487}
+    position: {x: 2.000001, y: 0, z: -25}
     yaw: 90
     security: 0
     initialState: 0
   - id: door_11
-    position: {x: 1.9250002, y: 0, z: -43.212}
+    position: {x: 2.000001, y: 0, z: -43}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_12
-    position: {x: -1.0500002, y: 0, z: 0.01199913}
+    position: {x: -1, y: 0, z: 0}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_13
-    position: {x: -1.0500002, y: 0, z: -10.837}
+    position: {x: -1, y: 0, z: -11}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_14
-    position: {x: -6.825, y: 0, z: 19}
+    position: {x: -7, y: 0, z: 19}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_15
-    position: {x: -6.7370005, y: 0, z: -15.125}
+    position: {x: -6.5, y: 0, z: -15}
     yaw: 0
     security: 0
     initialState: 0
   - id: door_16
-    position: {x: -6.6499996, y: 0, z: -19.15}
+    position: {x: -6.5, y: 0, z: -20}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_17
-    position: {x: -14.875, y: 0, z: -48.375}
+    position: {x: -15, y: 0, z: -48}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_18
-    position: {x: -14.875, y: 0, z: -32.188}
+    position: {x: -15, y: 0, z: -32}
     yaw: 90
     security: 0
     initialState: 0
   - id: door_19
-    position: {x: -19.075, y: 0, z: -26.325}
+    position: {x: -19, y: 0, z: -26.5}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_20
-    position: {x: -27.125, y: 0, z: 19}
+    position: {x: -27, y: 0, z: 19}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_21
-    position: {x: -28, y: 0, z: -15.475}
+    position: {x: -28, y: 0, z: -15.5}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_22
-    position: {x: -28, y: 0, z: -67.1}
+    position: {x: -28, y: 0, z: -67}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_23
-    position: {x: -35.875, y: 0, z: -57.125}
+    position: {x: -36, y: 0, z: -57}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_24
-    position: {x: -41.125, y: 0, z: -15.299999}
+    position: {x: -41, y: 0, z: -15.5}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_25
-    position: {x: -48.125, y: 0, z: -30}
+    position: {x: -48, y: 0, z: -30}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_26
-    position: {x: -50.575, y: 0, z: -51.35}
+    position: {x: -51, y: 0, z: -51.5}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_27
-    position: {x: -50.575, y: 0, z: -1.0380001}
+    position: {x: -52, y: 0, z: -1}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_28
-    position: {x: -52.325, y: 0, z: 25.3}
+    position: {x: -52, y: 0, z: 25.5}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_29
-    position: {x: -55.3, y: 0, z: -54.237}
+    position: {x: -55, y: 0, z: -54}
     yaw: 90
     security: 0
     initialState: 1
   - id: door_30
-    position: {x: -59.062, y: 0, z: -11.274999}
+    position: {x: -59, y: 0, z: -11}
     yaw: 0
     security: 0
     initialState: 1
   - id: door_31
-    position: {x: -61.338, y: 0, z: 15.5}
+    position: {x: -61.5, y: 0, z: 16}
     yaw: 0
     security: 0
     initialState: 1
-  _vents:
-  - id: vent_01
-    position: {x: 38.325, y: 1.2, z: 3.95}
-  - id: vent_02
-    position: {x: -22.4, y: 1.2, z: -45.05}
-  - id: vent_03
-    position: {x: -38.763, y: 1.2, z: 10.25}
-  - id: vent_04
-    position: {x: -44.013, y: 1.2, z: -57.125}
+  _vents: []
   _powerPanels:
   - id: node_southhall
-    position: {x: 7.04, y: 0, z: -81.55}
+    position: {x: 7.04, y: 0, z: -81.45}
     unlockZoneId: Area_02
   - id: node_west
     position: {x: -30.744, y: 0, z: -31.403}
