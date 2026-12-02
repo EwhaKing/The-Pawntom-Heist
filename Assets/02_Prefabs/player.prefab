@@ -823,6 +823,7 @@ MonoBehaviour:
   wallGap: 0.02
   grabInputThreshold: 0.3
   climbSpeed: 0.9
+  wallSlideSpeed: 0.3
   wallStrafeSpeed: 0.9
   regrabCooldown: 0.2
   wallJumpHeight: 0.6
@@ -835,14 +836,15 @@ MonoBehaviour:
   wallRunSeconds: 1.2
   wallRunSpeed: 3.2
   wallRunEntryLift: 7
-  wallRunGravityScale: 0.05
+  wallRunGravityScale: 0
   wallRunProbeDistance: 0.6
   wallRunMaxAngle: 50
   wallRunCoyoteSeconds: 0.15
   wallRunJumpHeight: 0.7
   wallRunJumpPush: 2.5
   ledgeSearchHeight: 0.6
-  mantleSeconds: 0.35
+  mantleSeconds: 0.45
+  mantleHopHeight: 0.2
   minFloorNormalY: 0.7
   barGrabRadius: 0.5
   barHandReach: 0.35

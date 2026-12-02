@@ -56,6 +56,9 @@ public class PlayerParkour : NetworkBehaviour
     [SerializeField, Range(0f, 1f)] private float grabInputThreshold = 0.3f;
 
     [SerializeField, Min(0f)] private float climbSpeed = 0.9f;
+
+    [Tooltip("벽에 붙어 아무 입력 없이 가만히 있을 때 아래로 미끄러지는 속도(m/s). 옆벽 달리기보다 덜 미끄러지게 작게 둔다. 0 = 미끄러지지 않음")]
+    [SerializeField, Min(0f)] private float wallSlideSpeed = 0.3f;
     [SerializeField, Min(0f)] private float wallStrafeSpeed = 0.9f;
 
     [Tooltip("놓거나 도약한 뒤 이 시간(초) 동안은 다시 잡지 않는다")]
@@ -95,8 +98,8 @@ public class PlayerParkour : NetworkBehaviour
              "떨어지던 중에 붙으면 0 에서 시작한다(Vholume: 점프해서 벽에 붙고, 타는 동안 높이가 조금씩 줄어든다)")]
     [SerializeField, Min(0f)] private float wallRunEntryLift = 7f;
 
-    [Tooltip("옆벽을 타는 동안(최고점 이후) 내려가는 중력 배율(일반 중력 대비). 작을수록 수평으로 오래 달린다")]
-    [SerializeField, Range(0f, 1f)] private float wallRunGravityScale = 0.05f;
+    [Tooltip("옆벽을 타는 동안(최고점 이후) 내려가는 중력 배율(일반 중력 대비). 0 = 높이를 잃지 않고 수평으로 달린다")]
+    [SerializeField, Range(0f, 1f)] private float wallRunGravityScale = 0f;
 
     [Tooltip("몸 반지름 바깥으로 이 거리(m) 안에 옆벽이 있으면 탄다. 정면 벽 잡기보다 넉넉하게 — 벽에 딱 붙어 달리지 않아도 되게")]
     [SerializeField, Min(0f)] private float wallRunProbeDistance = 0.6f;
@@ -118,7 +121,10 @@ public class PlayerParkour : NetworkBehaviour
     [SerializeField, Min(0f)] private float ledgeSearchHeight = 0.6f;
 
     [Tooltip("올라서는 데 걸리는 시간(초)")]
-    [SerializeField, Min(0.05f)] private float mantleSeconds = 0.35f;
+    [SerializeField, Min(0.05f)] private float mantleSeconds = 0.45f;
+
+    [Tooltip("턱을 넘을 때 턱 윗면보다 이만큼(m) 더 높이 튀어 올랐다가 내려앉는다")]
+    [SerializeField, Min(0f)] private float mantleHopHeight = 0.2f;
 
     [Tooltip("턱 윗면 법선 y 가 이 값 이상이어야 올라선다")]
     [SerializeField, Range(0f, 1f)] private float minFloorNormalY = 0.7f;
@@ -164,7 +170,8 @@ public class PlayerParkour : NetworkBehaviour
     [Networked] private Vector3 LastWallRunNormal { get; set; } // 착지 전까지 같은 벽은 다시 타지 않는다. zero = 없음
     [Networked] private TickTimer WallRunCoyoteTimer { get; set; } // 벽에서 막 떨어진 뒤 벽 차기를 받아 주는 시간
 
-    private const float MantleRiseFraction = 0.6f;
+    private const float MantleRiseFraction = 0.6f;  // 이 비율까지 위로 튀어 오르고(최고점), 나머지 동안 턱 위로 내려앉는다
+    private const float MantleForwardStart = 0.45f; // 이 비율부터 앞(턱 위)으로 넘어간다. 이때는 이미 턱 높이를 넘어 있다
     private const float MoveReleaseThreshold = 0.1f;
     private const float FacingWallDot = -0.5f; // 시선과 벽 법선의 내적이 이보다 작으면 "벽을 보고 있다"
 
@@ -391,7 +398,10 @@ public class PlayerParkour : NetworkBehaviour
         Vector3 normal = WallNormal;
         Vector3 right = Vector3.Cross(normal, Vector3.up).normalized; // 벽을 마주 봤을 때 오른쪽
         float side = Vector3.Dot(transform.right, right) >= 0f ? 1f : -1f; // 벽을 등지고 있어도 A/D 가 화면 기준이 되게
-        Vector3 desired = Vector3.up * (move.y * climbSpeed) + right * (move.x * side * wallStrafeSpeed);
+        // 아무 입력 없이 가만히 매달려 있으면 발톱이 조금씩 미끄러진다. A/D 로 옆으로 타는 중에는 미끄러지지 않는다.
+        bool idle = move.sqrMagnitude < MoveReleaseThreshold * MoveReleaseThreshold;
+        float vertical = idle ? -wallSlideSpeed : move.y * climbSpeed;
+        Vector3 desired = Vector3.up * vertical + right * (move.x * side * wallStrafeSpeed);
 
         // 머리 높이에 벽이 없으면 꼭대기 → 위로 오르는 중이면 턱 넘기.
         if (move.y > 0f && !ProbeWall(HeadPoint, -normal, BodyRadius + wallProbeDistance, out _) && TryStartMantle(normal))
@@ -399,7 +409,13 @@ public class PlayerParkour : NetworkBehaviour
             return;
         }
 
-        _cc.Move(desired * Runner.DeltaTime);
+        // 발이 바닥에 닿으면 벽타기를 푼다(미끄러져 내려왔거나 S 로 내려왔거나).
+        if ((_cc.Move(desired * Runner.DeltaTime) & CollisionFlags.Below) != 0)
+        {
+            Drop();
+            _ncc.Grounded = true;
+            return;
+        }
 
         if (!ProbeWall(BodyCenter, -normal, BodyRadius + wallProbeDistance, out RaycastHit hit))
         {
@@ -419,13 +435,6 @@ public class PlayerParkour : NetworkBehaviour
 
         _ncc.Velocity = (transform.position - before) * Runner.TickRate;
         _ncc.Grounded = false;
-
-        // 아래로 내려가다 바닥에 닿으면 놓는다.
-        if (_cc.isGrounded && move.y < 0f)
-        {
-            Drop();
-            _ncc.Grounded = true;
-        }
     }
 
     private void WallJump()
@@ -483,15 +492,27 @@ public class PlayerParkour : NetworkBehaviour
         MantleElapsed += Runner.DeltaTime;
         float t = Mathf.Clamp01(MantleElapsed / mantleSeconds);
 
-        // 먼저 몸을 끌어 올리고, 그다음 앞으로 넘어간다.
-        float rise = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / MantleRiseFraction));
-        float over = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - MantleRiseFraction) / (1f - MantleRiseFraction)));
-
+        // 점프하듯 위로 튀어 올라(감속하며 최고점) 턱보다 살짝 높이 뜬 뒤, 앞으로 넘어가며 턱 위에 내려앉는다.
         Vector3 from = MantleFrom;
         Vector3 to = MantleTo;
+        float peak = to.y + mantleHopHeight;
+        float y;
+
+        if (t < MantleRiseFraction)
+        {
+            float u = 1f - t / MantleRiseFraction;
+            y = Mathf.Lerp(from.y, peak, 1f - u * u); // 상승: 처음 빠르고 위에서 느려진다
+        }
+        else
+        {
+            float v = (t - MantleRiseFraction) / (1f - MantleRiseFraction);
+            y = Mathf.Lerp(peak, to.y, v * v); // 하강: 최고점에서 천천히 시작해 빨라진다
+        }
+
+        float over = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - MantleForwardStart) / (1f - MantleForwardStart)));
         Vector3 target = new Vector3(
             Mathf.Lerp(from.x, to.x, over),
-            Mathf.Lerp(from.y, to.y, rise),
+            y,
             Mathf.Lerp(from.z, to.z, over));
 
         Vector3 before = transform.position;
