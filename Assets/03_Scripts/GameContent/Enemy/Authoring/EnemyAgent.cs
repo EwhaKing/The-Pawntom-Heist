@@ -198,6 +198,20 @@ namespace Pawntom.Enemy.Authoring
             ApplyPatrolRoute();
         }
 
+        /// <summary>
+        /// 바깥 소음(스프링클러 등)으로 이 적을 target 쪽으로 부른다. 하울링 소집과 같은 경로라
+        /// 순찰·조사 중이면 조사하러 가고, 추격 중이면 무시한다. 상태 권한(호스트)에서만 부른다.
+        /// </summary>
+        public void Lure(Vector3 target)
+        {
+            EnemyAlertChannelBehaviour channel = _alertChannel != null ? _alertChannel : GetComponent<EnemyAlertChannelBehaviour>();
+
+            if (channel != null)
+            {
+                channel.Receive(target);
+            }
+        }
+
         private void Awake()
         {
             _navMeshAgent = GetComponent<NavMeshAgent>();
@@ -225,13 +239,16 @@ namespace Pawntom.Enemy.Authoring
 
             // 멈춤 거리: 추격 대상 몸 안까지 파고들어 플레이어를 계속 밀어내지 않도록.
             // 겹침 방지: 같은 지점을 노리는 다른 적이 있으면 그 앞에서 멈추도록 목적지를 비킨다.
-            NavMeshEnemyMotor motor = new NavMeshEnemyMotor(
+            NavMeshEnemyMotor motor = _motor = new NavMeshEnemyMotor(
                 _navMeshAgent,
                 _settings.Patrol.ArriveDistance,
                 _settings.Movement.StopDistance,
                 IsLiveTargetPosition,
                 _settings.Movement.SeparationDistance,
                 FillOtherAgentPositions);
+            
+            motor.SpeedMultiplier = _pendingSpeedMultiplier;
+
             NavMeshWanderPointProvider wander =
                 new NavMeshWanderPointProvider(_settings.Investigate.WanderSampleDistance);
 
@@ -269,6 +286,23 @@ namespace Pawntom.Enemy.Authoring
         }
 
         private static readonly List<EnemyAgent> ActiveAgents = new List<EnemyAgent>(8);
+
+        private NavMeshEnemyMotor _motor;
+        private float _pendingSpeedMultiplier = 1f;
+
+        public float SpeedMultiplier
+        {
+            get { return _motor != null ? _motor.SpeedMultiplier : _pendingSpeedMultiplier; }
+            set
+            {
+                _pendingSpeedMultiplier = Mathf.Max(0f, value);
+
+                if (_motor != null)
+                {
+                    _motor.SpeedMultiplier = _pendingSpeedMultiplier;
+                }
+            }
+        }
 
         /// <summary>
         /// 씬에 켜져 있는 적 전체. CCTV 평면도의 적 마커처럼 적 위치를 보여 주는 쪽이 매 프레임 할당 없이 읽는다.

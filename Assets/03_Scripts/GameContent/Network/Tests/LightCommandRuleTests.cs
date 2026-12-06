@@ -11,7 +11,7 @@ namespace Pawntom.Network.Tests
         [TestCase(LightCommand.TurnOn, true, false, false, RequestVerdict.AreaUndiscovered)]
         [TestCase(LightCommand.UnlockAndTurnOff, false, true, true, RequestVerdict.Accepted)]
         [TestCase(LightCommand.UnlockAndTurnOff, true, false, true, RequestVerdict.AlreadyApplied)]
-        [TestCase(LightCommand.UnlockAndTurnOff, true, true, true, RequestVerdict.Accepted)]
+        [TestCase(LightCommand.UnlockAndTurnOff, true, true, true, RequestVerdict.AlreadyApplied)]
         [TestCase(LightCommand.Unlock, false, true, true, RequestVerdict.Accepted)]
         [TestCase(LightCommand.Unlock, true, true, true, RequestVerdict.AlreadyApplied)]
         [TestCase(LightCommand.TurnOff, false, true, true, RequestVerdict.Locked)]

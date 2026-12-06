@@ -71,7 +71,10 @@ namespace Pawntom.Enemy.Adapters
                 Vector3 toTarget = targetPosition - eyePosition;
                 float sqrDistance = toTarget.sqrMagnitude;
 
-                if (sqrDistance > sqrRange || sqrDistance >= bestSqr)
+                float darkness = EnemyDarkness.RangeMultiplier(eyePosition, targetPosition);
+                float targetSqrRange = darkness < 1f ? sqrRange * darkness * darkness : sqrRange;
+
+                if (sqrDistance > targetSqrRange || sqrDistance >= bestSqr)
                 {
                     continue;
                 }

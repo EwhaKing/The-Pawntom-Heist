@@ -1,4 +1,5 @@
 using Fusion;
+using Pawntom.Enemy.Adapters;
 using Pawntom.Network;
 using UnityEngine;
 
@@ -9,7 +10,9 @@ using UnityEngine;
 /// - 실제 맵의 전등 ON/OFF 상태 관리
 /// - 해킹 전에는 조작 불가
 /// - 해킹 성공 시 해금 + 소등, <see cref="autoRelightSeconds"/> 뒤 자동 점등(GAME_DESIGN §3.4 전등)
-/// - 해금 후에는 본부에서 켜고 끌 수 있음
+/// - 본부 단말기에서는 <b>한 번만</b> 쓸 수 있다: 해금(=사용됨) 뒤에는 다시 끄지 못한다(지도 버튼이 회색이 된다)
+/// - 꺼져 있는 동안 방 범위를 <see cref="EnemyDarkness"/> 에 등록 → 적 시야 거리 감소, 내 카메라가 들어오면 야간 투시(<see cref="NightVisionView"/>)
+/// - 방 범위는 같은 오브젝트의 BoxCollider(트리거). 본부 지도의 점 버튼 위치·소등 구역 표시도 이 박스로 그린다(TerminalRoomDeviceLayer)
 ///
 /// 네트워크:
 /// - 해금·소등·재점등 타이머는 [Networked] — 상태 권한(호스트)만 쓴다. 늦게 들어온 참가자도 같은 상태를 받는다.
@@ -36,6 +39,14 @@ public class ControllableLight : NetworkBehaviour
 
     [Tooltip("이 전등이 속한 구역. 연결하면 상태 권한이 '발견된 구역인지'도 검증한다. 비우면 검사하지 않음")]
     [SerializeField] private DiscoverableArea area;
+
+    [Header("Room")]
+    [Tooltip("이 전등이 끄는 방 범위(트리거 BoxCollider). 비우면 같은 오브젝트의 BoxCollider 를 쓴다.\n" +
+             "어둠(적 시야 감소·야간 투시)과 본부 지도 표시가 이 범위를 쓴다. 아래 Target Lights 가 비어 있으면 이 범위 안의 조명을 모은다")]
+    [SerializeField] private BoxCollider roomBounds;
+
+    [Tooltip("켜면 벽·문으로 막힌 방 모양을 자동으로 찾아 소등 범위로 쓴다(복도 제외). BoxCollider 가 있으면 그 안에서만, 없으면 반경 20m 안에서 찾는다")]
+    [SerializeField] private bool fitToWalls = true;
 
     [Header("Actual Lights")]
     [Tooltip("이 구역에서 실제로 켜고 끌 Light 컴포넌트들")]
@@ -81,14 +92,127 @@ public class ControllableLight : NetworkBehaviour
     public bool IsUnlocked => IsNetworkReady ? (bool)NetUnlocked : isUnlocked;
     public bool IsOn => IsNetworkReady ? !(bool)NetOff : isOn;
 
+    /// <summary>본부 단말기에서 이미 한 번 썼는가(해금 = 사용됨). 쓴 전등은 다시 조작할 수 없다.</summary>
+    public bool IsUsed => IsUnlocked;
+
+    /// <summary>이 전등이 속한 구역(미해금이면 조작 불가). 비어 있으면 검사하지 않는다.</summary>
+    public DiscoverableArea Area => area;
+
+    private RoomShape _shape;
+    private bool _shapeBuilt;
+    private System.Func<Vector3, bool> _shapeContainsXZ;
+
+    /// <summary>벽으로 잘라 낸 방 모양(처음 쓸 때 한 번 계산). 꺼져 있거나 못 찾으면 null — 그때는 박스를 그대로 쓴다.</summary>
+    public RoomShape Shape
+    {
+        get
+        {
+            if (!_shapeBuilt)
+            {
+                _shapeBuilt = true;
+                _shape = BuildShape();
+
+                if (_shape != null)
+                {
+                    _shapeContainsXZ = _shape.ContainsXZ;
+
+                    if (_shape.Leaked)
+                    {
+                        Debug.LogWarning($"[ControllableLight] {name}: 방이 벽·문으로 다 막혀 있지 않아 " +
+                                         (roomBounds != null ? "BoxCollider 범위" : $"반경 {RoomShape.DefaultSearchRadius}m") +
+                                         "에서 잘랐습니다. 문 없는 통로가 있으면 BoxCollider 로 범위를 정해 주세요.", this);
+                    }
+                }
+            }
+
+            return _shape;
+        }
+    }
+
+    private RoomShape BuildShape()
+    {
+        BoxCollider box = roomBounds != null ? roomBounds : GetComponent<BoxCollider>();
+        Bounds? clip = box != null && box.enabled ? RoomShape.WorldBounds(box) : (Bounds?)null;
+        return fitToWalls ? RoomShape.Build(transform.position, clip) : null;
+    }
+
+    /// <summary>이 전등이 끄는 방 범위(월드).</summary>
+    public Bounds RoomBounds
+    {
+        get
+        {
+            if (Shape != null)
+            {
+                return Shape.Bounds;
+            }
+
+            if (roomBounds != null)
+            {
+                return roomBounds.bounds;
+            }
+
+            return new Bounds(transform.position, new Vector3(6f, 3f, 6f));
+        }
+    }
+
     private void Awake()
     {
+        if (roomBounds == null)
+        {
+            roomBounds = GetComponent<BoxCollider>();
+        }
+
+        if (roomBounds != null)
+        {
+            roomBounds.isTrigger = true; // 방 범위 표시용이라 아무것도 막지 않는다
+        }
+
         if (targetLights == null || targetLights.Length == 0)
         {
             targetLights = GetComponentsInChildren<Light>(true);
         }
 
+        if ((targetLights == null || targetLights.Length == 0) && (Shape != null || roomBounds != null))
+        {
+            targetLights = CollectLightsInRoom();
+        }
+
         ApplyLightState();
+    }
+
+    private void OnDestroy()
+    {
+        EnemyDarkness.Clear(this);
+    }
+
+    // 방 범위(수평) 안에 있는 씬의 조명을 모은다. 이 전등이 조명 오브젝트를 자식으로 두지 않았을 때 쓴다.
+    private Light[] CollectLightsInRoom()
+    {
+        Bounds room = RoomBounds;
+        Light[] all = FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        System.Collections.Generic.List<Light> inside = new System.Collections.Generic.List<Light>();
+
+        for (int i = 0; i < all.Length; i++)
+        {
+            Light candidate = all[i];
+
+            if (candidate == null || candidate.type == LightType.Directional || candidate.gameObject.scene != gameObject.scene)
+            {
+                continue;
+            }
+
+            Vector3 p = candidate.transform.position;
+            bool insideRoom = Shape != null
+                ? Shape.ContainsXZ(p)
+                : p.x >= room.min.x && p.x <= room.max.x && p.z >= room.min.z && p.z <= room.max.z;
+
+            if (insideRoom)
+            {
+                inside.Add(candidate);
+            }
+        }
+
+        return inside.ToArray();
     }
 
     public override void Spawned()
@@ -343,7 +467,41 @@ public class ControllableLight : NetworkBehaviour
         {
             darknessObject.SetActive(!on);
         }
+
+        // 꺼져 있는 동안: 적 시야 거리 감소 + 내 카메라가 들어오면 야간 투시.
+        if (on)
+        {
+            EnemyDarkness.Clear(this);
+        }
+        else
+        {
+            EnemyDarkness.SetDark(this, RoomBounds, Shape != null ? _shapeContainsXZ : null);
+            NightVisionView.EnsureExists();
+        }
     }
+
+#if UNITY_EDITOR
+    private RoomShape _gizmoShape;
+    private double _gizmoBuiltAt = -10d;
+
+    // 씬에서 선택하면 소등 범위(방 모양)를 어두운 파란색으로 보여 준다.
+    private void OnDrawGizmosSelected()
+    {
+        if (Application.isPlaying)
+        {
+            Shape?.DrawGizmos(new Color(0.2f, 0.3f, 0.9f, 0.4f));
+            return;
+        }
+
+        if (UnityEditor.EditorApplication.timeSinceStartup - _gizmoBuiltAt > 0.5d)
+        {
+            _gizmoBuiltAt = UnityEditor.EditorApplication.timeSinceStartup;
+            _gizmoShape = BuildShape();
+        }
+
+        _gizmoShape?.DrawGizmos(new Color(0.2f, 0.3f, 0.9f, 0.4f));
+    }
+#endif
 
     [ContextMenu("TEST Toggle Light")]
     private void TestToggleLight()
