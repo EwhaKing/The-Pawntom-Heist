@@ -72,6 +72,12 @@ public class MainbaseControlUI : MonoBehaviour
     [Header("Room Devices (스프링클러·전등 점 버튼 자동 배치)")]
     [SerializeField] private Camera mapCamera;
     [SerializeField] private RectTransform mapRect;
+    
+    [Header("Map View (CCTV 지도 카메라·격벽 버튼 자동 맞춤)")]
+    [Tooltip("지도 회전(도). 0 = 화면 위쪽이 북쪽(월드 +Z), 90 = 화면 위쪽이 월드 +X")]
+    [SerializeField] private float mapYaw = 90f;
+    [Tooltip("격벽 버튼을 연결된 격벽의 실제 위치·길이에 맞춰 자동으로 놓는다")]
+    [SerializeField] private bool autoPlaceWallButtons = true;
 
     [Header("Hacking")]
     [SerializeField] private Hacking.HackingManager hackingManager;
@@ -290,6 +296,9 @@ public class MainbaseControlUI : MonoBehaviour
             Debug.LogWarning("[MainbaseControlUI] 지도 카메라나 지도 이미지를 찾지 못해 스프링클러·전등 버튼을 자동으로 만들지 않습니다.");
             return;
         }
+
+        // 카메라를 맵에 맞추는 게 먼저다 — 점 버튼·격벽 버튼이 이 카메라로 위치를 계산한다.
+        TerminalMapView.Attach(mapCamera, mapRect, root != null ? root : gameObject, mapYaw, autoPlaceWallButtons);
 
         TerminalRoomDeviceLayer.Attach(layerSprinkler, TerminalRoomDeviceLayer.Kind.Sprinkler, mapCamera, mapRect);
         TerminalRoomDeviceLayer.Attach(layerLight, TerminalRoomDeviceLayer.Kind.Light, mapCamera, mapRect);
