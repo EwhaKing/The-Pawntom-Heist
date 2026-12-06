@@ -158,11 +158,10 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        isHacking = true;
-
         Debug.Log("[LightControlButtonUI] 전등 해킹 시작");
 
-        hackingManager.OpenHackingPopup(hackingLevel, OnHackingFinished);
+        // 팝업이 뜨지 않으면(이미 다른 해킹 중·사망 등) 결과 콜백이 오지 않는다. 그때 "해킹 중"을 세우면 버튼이 영영 잠긴다.
+        isHacking = hackingManager.TryOpenHackingPopup(hackingLevel, OnHackingFinished);
     }
 
     /// <summary>

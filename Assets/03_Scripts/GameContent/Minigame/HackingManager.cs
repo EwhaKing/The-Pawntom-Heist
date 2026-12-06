@@ -25,8 +25,13 @@ namespace Hacking
         [SerializeField] private List<HackingGameData> hackingGamePool = new List<HackingGameData>();
 
         [Header("[TEST ONLY] 테스트 전용 설정")]
+        [Tooltip("에디터·개발 빌드에서만 동작한다. 정식 빌드에서 H 키로 아무 데서나 해킹 팝업이 뜨지 않게 한다.")]
         [SerializeField] private SecurityLevel testSecurityLevel = SecurityLevel.Normal;
         [SerializeField] private KeyCode testTriggerKey = KeyCode.H;
+
+        [Header("입력")]
+        [Tooltip("미니게임 세션 취소 키(UI_SPEC §3: 미니게임 Esc = 세션 취소). 취소는 실패가 아니다 — IsCancelling 참고")]
+        [SerializeField] private KeyCode cancelKey = KeyCode.Escape;
 
         public bool IsHackingActive
         {
@@ -89,6 +94,9 @@ namespace Hacking
         private static void ResetStatics()
         {
             AnyHackingActive = false;
+            IsCancelling = false;
+            IsCancellingForPlayerDeath = false;
+            PreferredGameType = null;
         }
 
         private void OnDestroy()
@@ -117,6 +125,58 @@ namespace Hacking
         public static bool IsCancellingForPlayerDeath { get; private set; }
 
         /// <summary>
+        /// 해킹을 취소하는 중이면 true(사망 또는 Esc). 이때 오는 실패 결과는 "해킹 실패"가 아니다 —
+        /// 실패 쿨타임·경보·실패 대사를 건너뛴다. 사망 취소만 구분해야 하면 <see cref="IsCancellingForPlayerDeath"/>.
+        /// </summary>
+        public static bool IsCancelling { get; private set; }
+
+        /// <summary>
+        /// 프리팹에 붙은 미니게임 스크립트로 실제 종류를 판별한다. 씬의 풀 항목 라벨(gameType)이 프리팹과 어긋나도
+        /// (예: Map_Scene 에서 SignalDivide 프리팹이 CommandOverride 로 등록됨) 이벤트·선호 종류 선택이 틀리지 않게 한다.
+        /// </summary>
+        public static bool TryGetGameType(HackingGameBase game, out HackingGameType type)
+        {
+            if (game is CommandOverrideGame)
+            {
+                type = HackingGameType.CommandOverride;
+                return true;
+            }
+
+            if (game is SignalDivideGame)
+            {
+                type = HackingGameType.SignalDivide;
+                return true;
+            }
+
+            if (game is DigitalSyncGame)
+            {
+                type = HackingGameType.DigitalSync;
+                return true;
+            }
+
+            type = default;
+            return false;
+        }
+
+        private static HackingGameType ResolveGameType(HackingGameData data)
+        {
+            HackingGameBase game = data.gamePrefab != null ? data.gamePrefab.GetComponentInChildren<HackingGameBase>(true) : null;
+            HackingGameType actual;
+
+            if (!TryGetGameType(game, out actual))
+            {
+                return data.gameType;
+            }
+
+            if (actual != data.gameType)
+            {
+                Debug.LogWarning($"[HackingManager] 풀 항목 라벨({data.gameType})이 프리팹 '{data.gamePrefab.name}'의 실제 종류({actual})와 다릅니다. 실제 종류로 처리합니다.");
+            }
+
+            return actual;
+        }
+
+        /// <summary>
         /// 설정되어 있고 후보에 해당 종류가 있으면 그 미니게임을 고릅니다. 없으면 기존처럼 무작위입니다.
         /// 튜토리얼이 단계별 안내(방향키 / Space 타이밍)와 미니게임을 맞추기 위해 사용합니다.
         /// </summary>
@@ -128,8 +188,22 @@ namespace Hacking
         private GameObject currentPopupObj;
         private GameObject currentGameObj;
 
+        private bool cancelRequested;
+
         private void Update()
         {
+            if (IsHackingActive && cancelKey != KeyCode.None && Input.GetKeyDown(cancelKey) && !HackingGameBase.InputBlocked)
+            {
+                // 같은 프레임에 ESC 메뉴(GameMenuHost.Update)가 "해킹이 끝났다"고 보고 일시정지 창을 열지 않도록
+                // 실제 취소는 모든 Update 가 끝난 뒤(LateUpdate)에 한다.
+                cancelRequested = true;
+            }
+
+            if (!Application.isEditor && !Debug.isDebugBuild)
+            {
+                return;
+            }
+
             if (!Input.GetKeyDown(testTriggerKey))
             {
                 return;
@@ -153,12 +227,28 @@ namespace Hacking
             OpenHackingPopup(testSecurityLevel);
         }
 
+        private void LateUpdate()
+        {
+            if (!cancelRequested)
+            {
+                return;
+            }
+
+            cancelRequested = false;
+
+            if (IsHackingActive)
+            {
+                Debug.Log("[HackingManager] 미니게임 취소(Esc)");
+                CancelActiveHack(false);
+            }
+        }
+
         /// <summary>
         /// 테스트용 또는 결과 콜백이 필요 없는 경우 사용합니다.
         /// </summary>
         public void OpenHackingPopup(SecurityLevel level)
         {
-            OpenHackingPopup(level, null);
+            TryOpenHackingPopup(level, null);
         }
 
         /// <summary>
@@ -166,31 +256,40 @@ namespace Hacking
         /// </summary>
         public void OpenHackingPopup(SecurityLevel level, System.Action<bool> resultCallback)
         {
-            if (PlayerData.IsLocalPlayerDead) return;
+            TryOpenHackingPopup(level, resultCallback);
+        }
+
+        /// <summary>
+        /// <see cref="OpenHackingPopup(SecurityLevel, System.Action{bool})"/> 와 같고, 실제로 팝업을 띄웠으면 true.
+        /// false 면 결과 콜백은 오지 않는다(사망·이미 진행 중·풀 비어 있음 등) — 호출한 쪽은 "해킹 중" 상태를 세우지 않는다.
+        /// </summary>
+        public bool TryOpenHackingPopup(SecurityLevel level, System.Action<bool> resultCallback)
+        {
+            if (PlayerData.IsLocalPlayerDead) return false;
             Debug.Log($"[HackingManager] OpenHackingPopup 호출됨. Level={level}");
 
             if (IsHackingActive)
             {
                 Debug.LogWarning("[HackingManager] 이미 해킹이 진행 중입니다.");
-                return;
+                return false;
             }
 
             if (popupViewPrefab == null)
             {
                 Debug.LogError("[HackingManager] Popup View Prefab이 비어 있습니다.");
-                return;
+                return false;
             }
 
             if (canvasParent == null)
             {
                 Debug.LogError("[HackingManager] Canvas Parent가 비어 있습니다.");
-                return;
+                return false;
             }
 
             if (hackingGamePool == null || hackingGamePool.Count == 0)
             {
                 Debug.LogError("[HackingManager] Hacking Game Pool이 비어 있습니다.");
-                return;
+                return false;
             }
 
             Debug.Log($"[HackingManager] Hacking Game Pool Count = {hackingGamePool.Count}");
@@ -206,13 +305,13 @@ namespace Hacking
             if (candidates.Count == 0)
             {
                 Debug.LogWarning($"[HackingManager] '{level}' 등급에 등록된 미니게임이 없습니다. Hacking Game Pool을 확인하세요.");
-                return;
+                return false;
             }
 
             if (PreferredGameType.HasValue)
             {
                 HackingGameType preferred = PreferredGameType.Value;
-                List<HackingGameData> preferredCandidates = candidates.FindAll(data => data.gameType == preferred);
+                List<HackingGameData> preferredCandidates = candidates.FindAll(data => ResolveGameType(data) == preferred);
 
                 if (preferredCandidates.Count > 0)
                 {
@@ -255,7 +354,7 @@ namespace Hacking
 
                 IsHackingActive = false;
                 externalResultCallback = null;
-                return;
+                return false;
             }
 
             // 미니게임 생성
@@ -276,7 +375,7 @@ namespace Hacking
 
                 IsHackingActive = false;
                 externalResultCallback = null;
-                return;
+                return false;
             }
 
             Debug.Log($"[HackingManager] 미니게임 인스턴스 생성 완료: {gameInstance.GetType().Name}");
@@ -285,7 +384,15 @@ namespace Hacking
             popupView.InitializePopup(gameInstance, OnHackingFinished);
 
             currentLevel = level;
-            HackingStarted?.Invoke(level, selected.gameType);
+
+            HackingGameType startedType;
+            if (!TryGetGameType(gameInstance, out startedType))
+            {
+                startedType = selected.gameType;
+            }
+
+            HackingStarted?.Invoke(level, startedType);
+            return true;
         }
 
         /// <summary>
@@ -322,33 +429,44 @@ namespace Hacking
             if (!IsHackingActive) return;
             Debug.Log($"[HackingManager] 해킹 결과: {(isSuccess ? "성공" : "실패")}");
 
+            // 콜백 안에서 곧바로 다음 해킹을 열 수 있다(재시도 등). 이번 세션의 상태를 먼저 정리하고 나서 알려야
+            // 새로 연 팝업의 참조·등급을 이번 결과 처리가 지우거나 덮어쓰지 않는다.
+            System.Action<bool> callback = externalResultCallback;
+            SecurityLevel level = currentLevel;
+
             IsHackingActive = false;
-
-            externalResultCallback?.Invoke(isSuccess);
             externalResultCallback = null;
-
             currentPopupObj = null;
             currentGameObj = null;
 
-            HackingFinished?.Invoke(currentLevel, isSuccess);
+            callback?.Invoke(isSuccess);
+            HackingFinished?.Invoke(level, isSuccess);
         }
 
         /// <summary>
-        /// 테스트 중 팝업이 중간에 삭제되거나 상태가 꼬였을 때 강제로 초기화합니다.
+        /// 플레이어가 죽어 진행 중인 해킹을 취소합니다. 결과는 실패(false)로 오지만 <see cref="IsCancellingForPlayerDeath"/>
+        /// 와 <see cref="IsCancelling"/> 이 true 인 동안 전달되므로 받는 쪽은 실패 연출을 건너뛴다.
         /// </summary>
         public void CancelForPlayerDeath()
+        {
+            CancelActiveHack(true);
+        }
+
+        private void CancelActiveHack(bool forPlayerDeath)
         {
             if (!IsHackingActive) return;
             GameObject popup = currentPopupObj;
             GameObject game = currentGameObj;
             // 먼저 결과를 실패로 확정해 파괴 콜백의 중복 성공 처리를 막습니다.
-            IsCancellingForPlayerDeath = true;
+            IsCancelling = true;
+            IsCancellingForPlayerDeath = forPlayerDeath;
             try
             {
                 OnHackingFinished(false);
             }
             finally
             {
+                IsCancelling = false;
                 IsCancellingForPlayerDeath = false;
             }
             if (popup != null) Destroy(popup);

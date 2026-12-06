@@ -1,3 +1,4 @@
+using Pawntom.Stage;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -151,12 +152,7 @@ namespace Hacking
         /// </summary>
         private void RotateNeedle()
         {
-            currentNeedleAngle += needleSpeed * Time.deltaTime;
-
-            if (currentNeedleAngle >= 360f)
-            {
-                currentNeedleAngle -= 360f;
-            }
+            currentNeedleAngle = DialSyncRule.Advance(currentNeedleAngle, needleSpeed, Time.deltaTime);
 
             if (needlePivot != null)
             {
@@ -165,13 +161,11 @@ namespace Hacking
         }
 
         /// <summary>
-        /// 현재 바늘이 성공 구간 안에 있는지 검사합니다.
+        /// 현재 바늘이 성공 구간 안에 있는지 검사합니다(규칙: <see cref="DialSyncRule"/>).
         /// </summary>
         private bool IsNeedleInsideSuccessZone()
         {
-            float difference = Mathf.Abs(Mathf.DeltaAngle(currentNeedleAngle, successCenterAngle));
-
-            return difference <= successAngleRange * 0.5f;
+            return DialSyncRule.IsInside(currentNeedleAngle, successCenterAngle, successAngleRange);
         }
 
         /// <summary>
