@@ -15,6 +15,9 @@ public class MapHiddenAreaUI : MonoBehaviour
     [Header("Target Area")]
     [SerializeField] private DiscoverableArea targetArea;
 
+    /// <summary>이 가림막이 가리는 구역. 구역 오브젝트에 BoxCollider 가 있으면 CCTV 지도(TerminalMapView)가 그 범위에 맞춰 놓는다.</summary>
+    public DiscoverableArea TargetArea => targetArea;
+
     [Header("Style")]
     [Tooltip("가림막을 단색 사각형 대신 모서리 둥근 어두운 패널 + 테두리 + ? 표시로 그린다")]
     [SerializeField] private bool polishedStyle = true;
