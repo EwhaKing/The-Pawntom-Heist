@@ -69,6 +69,10 @@ public class MainbaseControlUI : MonoBehaviour
     [Header("Guide")]
     [SerializeField] private TMPro.TextMeshProUGUI guideText;
 
+    [Header("Room Devices (스프링클러·전등 점 버튼 자동 배치)")]
+    [SerializeField] private Camera mapCamera;
+    [SerializeField] private RectTransform mapRect;
+
     [Header("Hacking")]
     [SerializeField] private Hacking.HackingManager hackingManager;
     [SerializeField] private Hacking.SecurityLevel hackingLevel = Hacking.SecurityLevel.Normal;
@@ -108,6 +112,7 @@ public class MainbaseControlUI : MonoBehaviour
         }
 
         FindTabButtons();
+        AttachRoomDeviceLayers();
 
         if (hackingManager == null)
         {
@@ -259,6 +264,35 @@ public class MainbaseControlUI : MonoBehaviour
         {
             guideText.text = "전등을 조작할 구역을 선택하세요.";
         }
+    }
+
+    private void AttachRoomDeviceLayers()
+    {
+        if (mapCamera == null)
+        {
+            foreach (Camera cam in FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (cam.name == "MainbaseMapCamera")
+                {
+                    mapCamera = cam;
+                    break;
+                }
+            }
+        }
+
+        if (mapRect == null)
+        {
+            mapRect = FindChildDeep("MapRawImage") as RectTransform;
+        }
+
+        if (mapCamera == null || mapRect == null)
+        {
+            Debug.LogWarning("[MainbaseControlUI] 지도 카메라나 지도 이미지를 찾지 못해 스프링클러·전등 버튼을 자동으로 만들지 않습니다.");
+            return;
+        }
+
+        TerminalRoomDeviceLayer.Attach(layerSprinkler, TerminalRoomDeviceLayer.Kind.Sprinkler, mapCamera, mapRect);
+        TerminalRoomDeviceLayer.Attach(layerLight, TerminalRoomDeviceLayer.Kind.Light, mapCamera, mapRect);
     }
 
     // ───────────── 단말기 스타일(미니게임 UI 팔레트) ─────────────

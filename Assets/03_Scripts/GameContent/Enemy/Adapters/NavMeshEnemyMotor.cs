@@ -28,6 +28,23 @@ namespace Pawntom.Enemy.Adapters
         private readonly float _targetStopDistance;
         private readonly Func<Vector3, bool> _isLiveTarget;
 
+        private float _speedMultiplier = 1f;
+        private float _requestedSpeed;
+
+        public float SpeedMultiplier
+        {
+            get { return _speedMultiplier; }
+            set
+            {
+                _speedMultiplier = Mathf.Max(0f, value);
+
+                if (IsUsable && _requestedSpeed > 0f)
+                {
+                    _agent.speed = _requestedSpeed * _speedMultiplier;
+                }
+            }
+        }
+
         public NavMeshEnemyMotor(NavMeshAgent agent, float arriveDistance)
             : this(agent, arriveDistance, 0f, null, 0f, null)
         {
@@ -111,7 +128,8 @@ namespace Pawntom.Enemy.Adapters
             // 두뇌가 경계를 떠나는 경로는 전부 이 메서드를 거치므로 여기서 복구하면 빠짐이 없다.
             _agent.updateRotation = true;
 
-            _agent.speed = speed;
+            _requestedSpeed = speed;
+            _agent.speed = speed * _speedMultiplier;
             _agent.isStopped = false;
 
             // 플레이어를 쫓을 때만 그 앞에서 멈춘다(몸으로 밀어붙여 플레이어가 못 움직이게 되는 것 방지).

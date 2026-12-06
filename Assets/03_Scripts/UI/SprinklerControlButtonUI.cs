@@ -52,6 +52,26 @@ public class SprinklerControlButtonUI : MonoBehaviour, IPointerClickHandler
 
     private bool IsActivatePending => !targetZone.IsUsed && Time.unscaledTime < _activatePendingUntil;
 
+    public void Setup(SprinklerZone zone, Image icon, GameObject overlay)
+    {
+        targetZone = zone;
+        targetArea = zone != null ? zone.Area : null;
+        iconImage = icon;
+        activeAreaOverlay = overlay;
+        RefreshUI();
+    }
+
+    public SprinklerZone TargetZone => targetZone;
+
+    private bool IsAreaOpen
+    {
+        get
+        {
+            DiscoverableArea area = targetArea != null ? targetArea : (targetZone != null ? targetZone.Area : null);
+            return area == null || area.IsDiscovered;
+        }
+    }
+
     private void Awake()
     {
         if (iconImage == null)
@@ -85,14 +105,8 @@ public class SprinklerControlButtonUI : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        if (targetArea == null)
-        {
-            Debug.LogWarning("[SprinklerControlButtonUI] Target Area가 연결되지 않았습니다.");
-            return;
-        }
-
         // 구역이 아직 발견되지 않았다면 클릭해도 해킹 불가
-        if (!targetArea.IsDiscovered)
+        if (!IsAreaOpen)
         {
             Debug.Log("[SprinklerControlButtonUI] 아직 발견되지 않은 구역입니다.");
             return;
@@ -165,7 +179,7 @@ public class SprinklerControlButtonUI : MonoBehaviour, IPointerClickHandler
 
     private void RefreshUI()
     {
-        if (targetZone == null || targetArea == null)
+        if (targetZone == null)
         {
             SetVisible(false);
 
@@ -178,7 +192,7 @@ public class SprinklerControlButtonUI : MonoBehaviour, IPointerClickHandler
         }
 
         // 구역 발견 전에는 스프링클러 버튼 숨김
-        if (!targetArea.IsDiscovered)
+        if (!IsAreaOpen)
         {
             SetVisible(false);
 

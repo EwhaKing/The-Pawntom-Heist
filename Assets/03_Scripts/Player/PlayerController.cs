@@ -85,6 +85,30 @@ public class PlayerController : NetworkBehaviour
         return Mathf.Max(minWeightSpeedRatio, 1f - _inventory.GetTotalWeight() * weightSlowPerUnit);
     }
 
+    [Networked] private TickTimer SprinklerSlowTimer { get; set; }
+    [Networked] private float SprinklerSlowRatio { get; set; }
+
+    public void ApplySprinklerSlow(float ratio, float seconds)
+    {
+        if (Object == null || !Object.IsValid || !Object.HasStateAuthority)
+        {
+            return;
+        }
+
+        SprinklerSlowRatio = Mathf.Clamp(ratio, 0.1f, 1f);
+        SprinklerSlowTimer = TickTimer.CreateFromSeconds(Runner, Mathf.Max(0f, seconds));
+    }
+
+    public bool IsSprinklerSlowed
+    {
+        get { return Object != null && Object.IsValid && !SprinklerSlowTimer.ExpiredOrNotRunning(Runner); }
+    }
+
+    private float SprinklerSpeedRatio()
+    {
+        return IsSprinklerSlowed && SprinklerSlowRatio > 0f ? SprinklerSlowRatio : 1f;
+    }
+
     /// <summary>
     /// 플레이어가 생성될 때 호출되는 메서드
     /// </summary>
@@ -283,7 +307,7 @@ public class PlayerController : NetworkBehaviour
 
         moveDirection.y = 0f;
 
-        float moveSpeed = (isSprinting ? sprintSpeed : walkSpeed) * WeightSpeedRatio();
+        float moveSpeed = (isSprinting ? sprintSpeed : walkSpeed) * WeightSpeedRatio() * SprinklerSpeedRatio();
 
         _controller.maxSpeed = moveSpeed;
 

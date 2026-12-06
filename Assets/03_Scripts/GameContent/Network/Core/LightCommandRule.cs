@@ -28,7 +28,7 @@ namespace Pawntom.Network
                     return unlocked ? RequestVerdict.AlreadyApplied : RequestVerdict.Accepted;
 
                 case LightCommand.UnlockAndTurnOff:
-                    return unlocked && !on ? RequestVerdict.AlreadyApplied : RequestVerdict.Accepted;
+                    return unlocked ? RequestVerdict.AlreadyApplied : RequestVerdict.Accepted;
 
                 case LightCommand.TurnOff:
                     if (!unlocked)

@@ -8,9 +8,10 @@ using UnityEngine.UI;
 /// 담당:
 /// - CCTV 전등 탭의 전등 버튼 관리
 /// - 구역이 발견되기 전에는 버튼 숨김
-/// - 처음 클릭 시 해킹 미니게임 실행
-/// - 해킹 성공 시 전등 해금 + 소등을 요청(5초 뒤 자동 점등)
-/// - 해금 후에는 클릭할 때마다 전등 ON/OFF 전환을 요청
+/// - 클릭 시 해킹 미니게임 실행
+/// - 해킹 성공 시 전등 해금 + 소등을 요청(5초 뒤 자동 점등). 꺼져 있는 동안 지도에 어두운 구역 표시
+/// - 한 번 쓰면(해금되면) 스테이지가 끝날 때까지 다시 쓸 수 없다 — 회색으로 표시하고 클릭을 무시한다
+/// - 본부 지도에 방마다 자동으로 만들어질 때는 <see cref="Setup"/> 으로 대상을 받는다(TerminalRoomDeviceLayer)
 ///
 /// 네트워크:
 /// - 조작은 모두 상태 권한(호스트)에 보내는 요청이다. 아이콘 색은 동기화된 전등 상태만 보고 칠한다 —
@@ -39,10 +40,13 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
     [SerializeField] private Hacking.SecurityLevel hackingLevel = Hacking.SecurityLevel.Normal;
 
     [Header("Colors")]
+    [Tooltip("아직 쓰지 않은 전등")]
     [SerializeField] private Color lockedColor = new Color(1f, 0.85f, 0.1f, 1f);
-    [SerializeField] private Color lightOnColor = new Color(1f, 0.95f, 0.2f, 1f);
+    [Tooltip("지금 꺼져 있는 동안(5초)")]
     [SerializeField] private Color lightOffColor = new Color(0.35f, 0.35f, 0.35f, 1f);
     [SerializeField] private Color hackingColor = new Color(0.75f, 0.45f, 1f, 1f);
+    [Tooltip("이미 쓴 전등(다시 켜진 뒤) — 재사용 불가")]
+    [SerializeField] private Color usedColor = new Color(0.5f, 0.5f, 0.5f, 0.85f);
 
     private bool isHacking;
 
@@ -51,6 +55,29 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
     private float _unlockPendingUntil;
 
     private bool IsUnlockPending => !targetLight.IsUnlocked && Time.unscaledTime < _unlockPendingUntil;
+
+    /// <summary>코드로 버튼을 만들 때 대상을 넣는다(TerminalRoomDeviceLayer). 구역은 전등에 연결된 구역을 쓴다.</summary>
+    public void Setup(ControllableLight light, Image icon, GameObject overlay)
+    {
+        targetLight = light;
+        targetArea = light != null ? light.Area : null;
+        iconImage = icon;
+        darkAreaOverlay = overlay;
+        RefreshUI();
+    }
+
+    /// <summary>이 버튼이 조작하는 전등.</summary>
+    public ControllableLight TargetLight => targetLight;
+
+    // 구역이 비어 있으면 전등에 연결된 구역으로, 그것도 없으면 늘 열린 것으로 본다.
+    private bool IsAreaOpen
+    {
+        get
+        {
+            DiscoverableArea area = targetArea != null ? targetArea : (targetLight != null ? targetLight.Area : null);
+            return area == null || area.IsDiscovered;
+        }
+    }
 
     private void Awake()
     {
@@ -88,15 +115,15 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        if (targetArea == null)
+        if (!IsAreaOpen)
         {
-            Debug.LogWarning("[LightControlButtonUI] Target Area가 연결되지 않았습니다.");
+            Debug.Log("[LightControlButtonUI] 아직 발견되지 않은 구역입니다.");
             return;
         }
 
-        if (!targetArea.IsDiscovered)
+        if (targetLight.IsUsed)
         {
-            Debug.Log("[LightControlButtonUI] 아직 발견되지 않은 구역입니다.");
+            Debug.Log("[LightControlButtonUI] 이미 사용한 전등입니다(스테이지당 1회).");
             return;
         }
 
@@ -112,16 +139,7 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        // 처음 조작하는 전등이면 해킹부터 진행
-        if (!targetLight.IsUnlocked)
-        {
-            StartHacking();
-            return;
-        }
-
-        // 이미 해금된 전등은 클릭으로 ON/OFF 전환(요청 — 색은 상태가 돌아오면 바뀐다)
-        targetLight.ToggleLight();
-        RefreshUI();
+        StartHacking();
     }
 
     /// <summary>
@@ -180,7 +198,7 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
     /// </summary>
     private void RefreshUI()
     {
-        if (targetLight == null || targetArea == null)
+        if (targetLight == null)
         {
             SetVisible(false);
 
@@ -192,7 +210,7 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        if (!targetArea.IsDiscovered)
+        if (!IsAreaOpen)
         {
             SetVisible(false);
 
@@ -212,13 +230,14 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
             {
                 iconImage.color = hackingColor;
             }
-            else if (!targetLight.IsUnlocked)
+            else if (!targetLight.IsUsed)
             {
                 iconImage.color = lockedColor;
             }
             else
             {
-                iconImage.color = targetLight.IsOn ? lightOnColor : lightOffColor;
+                // 꺼져 있는 5초 동안은 소등 색, 다시 켜진 뒤에는 회색(재사용 불가).
+                iconImage.color = targetLight.IsOn ? usedColor : lightOffColor;
             }
         }
 
