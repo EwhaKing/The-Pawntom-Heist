@@ -81,7 +81,30 @@ namespace Hacking
         [SerializeField, Min(0f)] private float keyFlashSeconds = 0.12f;
         [SerializeField, Min(0f)] private float commandErrorFlashSeconds = 0.3f;
 
+        [Header("Backdrop")]
+        [Tooltip("팝업 뒤 게임 화면을 어둡게 덮는 전체 화면 이미지. 비우면 자식 \"DimBackground\" 를 찾는다.")]
+        [SerializeField] private Image dimBackground;
+
+        [Tooltip("딤 최종 색. 알파는 0에서 이 값까지 페이드인한다.\n1인칭 실시간 게임이라 주변 움직임이 보이도록 완전히 가리지 않는다(0.6).")]
+        [SerializeField] private Color dimColor = new Color(0f, 0f, 0f, 0.6f);
+
+        [SerializeField, Min(0f)] private float dimFadeSeconds = 0.15f;
+
+        private const string DimBackgroundName = "DimBackground";
+
         private HackingGameBase currentGame;
+        private CommandOverrideGame commandGame;
+        private SignalDivideGame signalGame;
+
+        private float openedAt;
+        private bool dimFading;
+
+        // 같은 값을 매 프레임 다시 쓰지 않기 위한 마지막 표시 값(문자열 할당·캔버스 재빌드 방지)
+        private int shownSeconds = int.MinValue;
+        private int shownPercent = int.MinValue;
+        private int shownCommandIndex = -1;
+        private int shownCommandLength = -1;
+        private bool shownCommandError;
 
         private int lastAcceptedPressCount;
         private int lastRejectedPressCount;
@@ -103,6 +126,10 @@ namespace Hacking
         {
             currentGame = gameInstance;
             onResultCallback = resultCallback;
+            commandGame = currentGame as CommandOverrideGame;
+            signalGame = currentGame as SignalDivideGame;
+
+            BeginDim();
 
             if (currentGame == null)
             {
@@ -124,6 +151,8 @@ namespace Hacking
 
         private void Update()
         {
+            UpdateDim();
+
             if (currentGame == null || !currentGame.IsActive)
             {
                 return;
@@ -134,6 +163,54 @@ namespace Hacking
             UpdateCommandSequenceUI();
             UpdateSignalDivideTextIfNeeded();
             UpdateSignalKeyVisuals();
+        }
+
+        /// <summary>
+        /// 딤을 화면 전체로 펴고(프리팹 배치와 무관하게) 투명에서 시작한다.
+        /// </summary>
+        private void BeginDim()
+        {
+            if (dimBackground == null)
+            {
+                Transform found = transform.Find(DimBackgroundName);
+                dimBackground = found != null ? found.GetComponent<Image>() : null;
+            }
+
+            if (dimBackground == null)
+            {
+                return;
+            }
+
+            // 프리팹의 DimBackground 는 앵커는 화면 전체인데 크기 보정값이 -1920×-1080 이라 실제 크기가 0 이었다
+            // (처음 만든 커밋부터 한 번도 보이지 않았다). 배치와 무관하게 여기서 화면 전체로 편다.
+            RectTransform rect = dimBackground.rectTransform;
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+
+            openedAt = Time.unscaledTime;
+            dimFading = dimFadeSeconds > 0f;
+            SetDimAlpha(dimFading ? 0f : dimColor.a);
+        }
+
+        private void UpdateDim()
+        {
+            if (!dimFading || dimBackground == null)
+            {
+                return;
+            }
+
+            float t = Mathf.Clamp01((Time.unscaledTime - openedAt) / dimFadeSeconds);
+            SetDimAlpha(dimColor.a * t);
+            dimFading = t < 1f;
+        }
+
+        private void SetDimAlpha(float alpha)
+        {
+            Color color = dimColor;
+            color.a = alpha;
+            dimBackground.color = color;
         }
 
         /// <summary>
@@ -257,8 +334,6 @@ namespace Hacking
         /// </summary>
         private void UpdateSignalDivideTextIfNeeded()
         {
-            SignalDivideGame signalGame = currentGame as SignalDivideGame;
-
             if (signalGame == null)
             {
                 return;
@@ -276,8 +351,6 @@ namespace Hacking
         /// </summary>
         private void SetupSignalDivideText()
         {
-            SignalDivideGame signalGame = currentGame as SignalDivideGame;
-
             if (signalGame == null)
             {
                 return;
@@ -322,8 +395,6 @@ namespace Hacking
         /// </summary>
         private void UpdateSignalKeyVisuals()
         {
-            SignalDivideGame signalGame = currentGame as SignalDivideGame;
-
             if (signalGame == null || signalKeySprites == null || signalKeySprites.Length == 0)
             {
                 return;
@@ -434,9 +505,12 @@ namespace Hacking
         /// </summary>
         private void UpdateTimerUI(float currentTime, float maxTime)
         {
-            if (timerText != null)
+            int seconds = Mathf.CeilToInt(currentTime);
+
+            if (timerText != null && seconds != shownSeconds)
             {
-                timerText.text = Mathf.CeilToInt(currentTime).ToString();
+                shownSeconds = seconds;
+                timerText.SetText("{0}", seconds);
             }
 
             float ratio = maxTime > 0f ? currentTime / maxTime : 0f;
@@ -462,13 +536,16 @@ namespace Hacking
                 return;
             }
 
-            if (currentGame is SignalDivideGame)
+            if (signalGame != null)
             {
-                gaugeSlider.value = currentGame.Progress;
+                gaugeSlider.value = signalGame.Progress;
 
-                if (gaugeText != null)
+                int percent = Mathf.RoundToInt(signalGame.Progress * 100f);
+
+                if (gaugeText != null && percent != shownPercent)
                 {
-                    gaugeText.text = Mathf.RoundToInt(currentGame.Progress * 100f) + "%";
+                    shownPercent = percent;
+                    gaugeText.SetText("{0}%", percent);
                 }
             }
         }
@@ -478,8 +555,6 @@ namespace Hacking
         /// </summary>
         private void UpdateCommandSequenceUI()
         {
-            CommandOverrideGame commandGame = currentGame as CommandOverrideGame;
-
             if (commandGame == null)
             {
                 return;
@@ -498,6 +573,19 @@ namespace Hacking
             }
 
             bool isError = Time.unscaledTime < commandErrorUntil;
+
+            // 상태(현재 칸·오답 표시)가 바뀐 프레임에만 칸을 다시 그린다. 매 프레임 같은 값을 쓰면
+            // 8칸의 크기·색 설정이 캔버스 재빌드를 부른다.
+            if (commandGame.CurrentIndex == shownCommandIndex &&
+                commandGame.SequenceLength == shownCommandLength &&
+                isError == shownCommandError)
+            {
+                return;
+            }
+
+            shownCommandIndex = commandGame.CurrentIndex;
+            shownCommandLength = commandGame.SequenceLength;
+            shownCommandError = isError;
 
             for (int i = 0; i < commandSlots.Length; i++)
             {
@@ -526,8 +614,6 @@ namespace Hacking
             {
                 return;
             }
-
-            CommandOverrideGame commandGame = currentGame as CommandOverrideGame;
 
             if (commandGame == null)
             {

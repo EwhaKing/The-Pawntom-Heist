@@ -267,8 +267,8 @@ namespace Pawntom.TutorialBridge
 
             if (!success)
             {
-                // 사망으로 취소된 경우는 실패 처리(경보 등)를 하지 않는다.
-                if (!Hacking.HackingManager.IsCancellingForPlayerDeath)
+                // 사망·Esc 로 취소된 경우는 실패 처리(경보 등)를 하지 않는다.
+                if (!Hacking.HackingManager.IsCancelling)
                 {
                     onFailed.Invoke();
                 }

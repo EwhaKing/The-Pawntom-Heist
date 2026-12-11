@@ -10,7 +10,7 @@ using UnityEngine.Events;
 /// <para>
 /// 금고가 열렸는지는 상태 권한이 쓴 <see cref="VaultChest.IsOpened"/> 로만 판단한다. 개봉 RPC 가 거부되면(거리 초과 등)
 /// 열림으로 처리하지 않고 <see cref="LocalOpenRejected"/> 를 알린다(fusion-network.md 과거 결함). 규칙은 <see cref="VaultHackSession"/>.
-/// 실패 시 3초 쿨타임(§3.5). 사망으로 취소되면 쿨타임·실패 처리를 하지 않는다.
+/// 실패 시 3초 쿨타임(§3.5). 사망·Esc 로 취소되면 쿨타임·실패 처리를 하지 않는다.
 /// </para>
 /// <para>
 /// 사용: 게임 금고(VaultChest, Open By Minigame 켬)와 같은 GameObject 에 붙인다. PlayerInteraction 이 이 컴포넌트가 있는 금고만
@@ -210,7 +210,7 @@ public sealed class VaultHackFlow : MonoBehaviour
 
     private void HandleHackFinished(bool success)
     {
-        bool canceled = !success && HackingManager.IsCancellingForPlayerDeath;
+        bool canceled = !success && HackingManager.IsCancelling;
         _session.Finish(success, canceled, Time.unscaledTime);
         LocalHackFinished?.Invoke(this, success);
 
