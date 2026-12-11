@@ -33,6 +33,7 @@ using UnityEngine;
 public class ItemSpawnManager : NetworkBehaviour
 {
     [Header("공통 월드 아이템 프리팹")]
+    [Tooltip("아이템 데이터(ItemData.modelPrefab)에 월드 프리팹이 없을 때만 쓰는 대체 프리팹. 외형은 아이템마다 modelPrefab 으로 정한다")]
     [SerializeField] private NetworkPrefabRef worldItemPrefab;
 
     [Header("스폰 포인트")]
@@ -187,12 +188,6 @@ public class ItemSpawnManager : NetworkBehaviour
             return;
         }
 
-        if (!worldItemPrefab.IsValid)
-        {
-            Debug.LogError("[ItemSpawnManager] World Item Prefab 이 비어 있어 계획 아이템을 스폰하지 못합니다.");
-            return;
-        }
-
         StageSpawnList.BuildItemSpawns(stage.Layout, stage.Plan, _keyItemId, _planSpawns);
 
         int keys = 0;
@@ -325,21 +320,36 @@ public class ItemSpawnManager : NetworkBehaviour
 
         // 네트워크 아이템 생성. 위치·회전·itemId 를 스폰 전에 넣어 클라이언트도 같은 자리에서 시작하게 한다
         // (NetworkTransform 이 없으면 Spawn 의 위치·회전 인자는 클라이언트에 전달되지 않는다).
-        NetworkObject spawnedObject = Runner.Spawn(
-            worldItemPrefab,
-            spawnPosition,
-            spawnRotation,
-            null,
-            onBeforeSpawned: (networkRunner, networkObject) =>
-            {
-                NetworkItem spawnedItem = networkObject.GetComponent<NetworkItem>();
+        NetworkRunner.OnBeforeSpawned initialize = (networkRunner, networkObject) =>
+        {
+            NetworkItem spawnedItem = networkObject.GetComponent<NetworkItem>();
 
-                if (spawnedItem != null)
-                {
-                    spawnedItem.InitializeSpawn(selectedItemId, spawnPosition, spawnRotation);
-                }
+            if (spawnedItem != null)
+            {
+                spawnedItem.InitializeSpawn(selectedItemId, spawnPosition, spawnRotation);
             }
-        );
+        };
+
+        // 외형은 아이템마다 다른 프리팹(ItemData.modelPrefab — 손에 들 때·버릴 때와 같은 것)으로 정한다.
+        // 프리팹이 다르면 Fusion 이 프리팹 ID 로 복제하므로 모든 피어가 처음부터 같은 외형을 본다.
+        // 예전에는 worldItemPrefab 하나로 모든 아이템을 만들어 Map_Scene 의 열쇠·전리품이 전부 목걸이로 보였다.
+        NetworkObject itemPrefab = ResolveItemPrefab(selectedItemId);
+        NetworkObject spawnedObject;
+
+        if (itemPrefab != null)
+        {
+            spawnedObject = Runner.Spawn(itemPrefab, spawnPosition, spawnRotation, null, initialize);
+        }
+        else if (worldItemPrefab.IsValid)
+        {
+            Debug.LogWarning($"[ItemSpawnManager] ItemId={selectedItemId} 의 월드 프리팹(ItemData.modelPrefab)이 없어 공통 프리팹으로 만듭니다. ItemDatabase 등록을 확인하세요.");
+            spawnedObject = Runner.Spawn(worldItemPrefab, spawnPosition, spawnRotation, null, initialize);
+        }
+        else
+        {
+            Debug.LogError($"[ItemSpawnManager] ItemId={selectedItemId} 의 월드 프리팹도, 공통 World Item Prefab 도 없어 스폰하지 못합니다.");
+            return false;
+        }
 
         // 생성된 오브젝트 NetworkItem 컴포넌트 체크
         if (spawnedObject == null || spawnedObject.GetComponent<NetworkItem>() == null)
@@ -350,6 +360,16 @@ public class ItemSpawnManager : NetworkBehaviour
 
         Debug.Log($"[ItemSpawnManager] Spawn ItemId={selectedItemId}, Point={label}, Position={spawnPosition}");
         return true;
+    }
+
+    /// <summary>
+    /// itemId 의 월드 프리팹(ItemData.modelPrefab). NetworkObject·NetworkItem 이 없으면 null(공통 프리팹으로 대체).
+    /// </summary>
+    private static NetworkObject ResolveItemPrefab(int itemId)
+    {
+        ItemData data = ItemDatabase.Instance != null ? ItemDatabase.Instance.GetItemData(itemId) : null;
+        NetworkObject prefab = data != null && data.modelPrefab != null ? data.modelPrefab.GetComponent<NetworkObject>() : null;
+        return prefab != null && prefab.GetComponent<NetworkItem>() != null ? prefab : null;
     }
 
     /// <summary>

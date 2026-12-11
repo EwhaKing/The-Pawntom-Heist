@@ -10,6 +10,7 @@ using UnityEngine;
 /// - 선택한 고양이 종류
 /// - 체력과 스태미나
 /// - 현재 행동 상태
+/// - 치트(무적·이동 3배·스태미나 무한). 켜기/끄기는 입력 권한이 요청하고 상태 권한(호스트)만 값을 바꾼다
 /// </summary>
 public class PlayerData : NetworkBehaviour
 {
@@ -71,6 +72,13 @@ public class PlayerData : NetworkBehaviour
     [Networked] public float ParkourStaminaCost { get; private set; }
     [Networked] public float ExhaustedDuration { get; private set; }
 
+    /// <summary>
+    /// 치트 켜짐. 호스트만 쓴다(<see cref="RPC_RequestCheatToggle"/>). 이동 속도는 입력 권한의 예측과 호스트 시뮬레이션이
+    /// 이 같은 값을 읽으므로 어긋나지 않는다(로컬 변수로 두면 예측만 3배가 되어 되돌림이 생긴다).
+    /// </summary>
+    [Networked, OnChangedRender(nameof(OnCheatChanged))]
+    public NetworkBool CheatEnabled { get; private set; }
+
     public float HealthRatio => MaxHealth > 0f ? CurrentHealth / MaxHealth : 0f;
     public float StaminaRatio => MaxStamina > 0f ? CurrentStamina / MaxStamina : 0f;
 
@@ -88,6 +96,7 @@ public class PlayerData : NetworkBehaviour
         _animationFinished = false;
         _deathNotified = false;
         _respawnProtection = TickTimer.None;
+        SubscribeCheatInput();
         if (!Object.HasStateAuthority)
         {
             OnDeathChanged();
@@ -107,9 +116,99 @@ public class PlayerData : NetworkBehaviour
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
         ActivePlayers.Remove(this);
+        UnsubscribeCheatInput();
     }
 
-    private void OnDestroy() => ActivePlayers.Remove(this);
+    private void OnDestroy()
+    {
+        ActivePlayers.Remove(this);
+        UnsubscribeCheatInput();
+    }
+
+    // ───────────── 치트 ─────────────
+
+    private InputManager _cheatInput;
+
+    // 내 아바타(입력 권한)만 키 시퀀스를 듣는다. 호스트의 자기 아바타도 입력 권한이 있어 같은 경로를 탄다.
+    private void SubscribeCheatInput()
+    {
+        if (_cheatInput != null || !Object.HasInputAuthority)
+        {
+            return;
+        }
+
+        _cheatInput = InputManager.Live;
+
+        if (_cheatInput != null)
+        {
+            _cheatInput.CheatCodeEntered += HandleCheatCodeEntered;
+        }
+    }
+
+    private void UnsubscribeCheatInput()
+    {
+        if (_cheatInput == null)
+        {
+            return;
+        }
+
+        _cheatInput.CheatCodeEntered -= HandleCheatCodeEntered;
+        _cheatInput = null;
+    }
+
+    private void HandleCheatCodeEntered()
+    {
+        if (Object != null && Object.IsValid && Object.HasInputAuthority)
+        {
+            RPC_RequestCheatToggle();
+        }
+    }
+
+    /// <summary>입력 권한 → 호스트: 치트 켜기/끄기 요청. 호스트가 자기 아바타의 요청인지 다시 확인하고 값을 바꾼다.</summary>
+    [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+    private void RPC_RequestCheatToggle(RpcInfo info = default)
+    {
+        if (!Object.HasStateAuthority)
+        {
+            return;
+        }
+
+        // RpcSources.InputAuthority 라 다른 플레이어는 보낼 수 없지만, 호스트 로컬 호출(Source 없음)이 아니면 보낸 사람을 확인한다.
+        if (info.Source != PlayerRef.None && info.Source != Object.InputAuthority)
+        {
+            return;
+        }
+
+        SetCheatEnabled(!CheatEnabled);
+    }
+
+    /// <summary>호스트 전용. 켤 때 스태미나를 가득 채우고 탈진을 푼다.</summary>
+    public void SetCheatEnabled(bool enabled)
+    {
+        if (!Object.HasStateAuthority || CheatEnabled == enabled)
+        {
+            return;
+        }
+
+        CheatEnabled = enabled;
+
+        if (enabled && !IsDead)
+        {
+            CurrentStamina = MaxStamina;
+            IsExhausted = false;
+            ExhaustedTimer = TickTimer.None;
+        }
+
+        Debug.Log($"[PlayerData] 치트 {(enabled ? "켜짐" : "꺼짐")} (Player {Object.InputAuthority})");
+    }
+
+    private void OnCheatChanged()
+    {
+        if (Object != null && Object.HasInputAuthority)
+        {
+            Debug.Log(CheatEnabled ? "[Cheat] ON — 무적 · 이동 3배 · 스태미나 무한" : "[Cheat] OFF");
+        }
+    }
 
     /// <summary>Animation Event의 서버 측 수신점. 클라이언트가 드롭 시점을 결정하지 않습니다.</summary>
     public void NotifyDeathAnimationFinished()
@@ -211,6 +310,8 @@ public class PlayerData : NetworkBehaviour
 
         if (RuleManager.IsStageResultLocked) return; // 결과 확정 뒤 피해 무시(성공·실패 결과가 바뀌지 않게).
 
+        if (!Pawntom.Player.Core.CheatModifiers.TakesDamage(CheatEnabled)) return; // 치트: 무적
+
         if (ScriptedSessionMode.IsActive &&
             (!_respawnProtection.ExpiredOrNotRunning(Runner) ||
              GameWorldPause.IsPaused)) return; // 대사·연출로 월드가 멈춘 동안만 보호. 분전반 캐스팅(입력만 잠금) 중에는 맞는다.
@@ -279,6 +380,11 @@ public class PlayerData : NetworkBehaviour
             CurrentStamina <= 0f)
         {
             return false;
+        }
+
+        if (!Pawntom.Player.Core.CheatModifiers.ConsumesStamina(CheatEnabled))
+        {
+            return true; // 치트: 쓴 것으로 치되 줄지 않는다
         }
 
         CurrentStamina = Mathf.Max(0f, CurrentStamina - amount);

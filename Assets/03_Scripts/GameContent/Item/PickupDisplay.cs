@@ -12,7 +12,7 @@ using UnityEngine;
 /// 방향은 스폰 지점의 <b>좌우 회전(yaw)만</b> 따른다. 지점이 기울어 놓여 있어도 아이템이 같이 기울지 않는다.
 /// 스폰 위치·회전 자체는 <see cref="NetworkItem"/>이 모든 피어에 복제한다.
 ///
-/// 사용 위치: 월드 아이템 프리팹 루트(NetworkItem 과 같은 오브젝트). 사망 드롭은 눕히기·바닥 맞추기를 하지 않고 돌기만 한다.
+/// 사용 위치: 월드 아이템 프리팹 루트(NetworkItem 과 같은 오브젝트). 사망 드롭은 눕히기·바닥 맞추기를 하지 않고 놓인 자세 그대로 돌기만 한다.
 /// </summary>
 [DisallowMultipleComponent]
 [AddComponentMenu("Pawntom/Item/Pickup Display")]
@@ -127,6 +127,14 @@ public sealed class PickupDisplay : MonoBehaviour
         }
 
         _restRotation = Quaternion.AngleAxis(yaw, Vector3.up) * flat;
+
+        if (dropped)
+        {
+            // 버린 아이템은 놓인 자세(호스트가 정한 회전) 그대로, 0도에서 돌기 시작한다. 좌우 회전만 남기거나
+            // 무작위 각도에서 시작하면, 손에서 내려놓던 연출과 바뀌는 순간 모양이 툭 튀어 다른 물건처럼 보였다.
+            _restRotation = transform.rotation;
+            _angle = 0f;
+        }
 
         // 지금 보이는 모양의 중심이 기준점이다(스폰 자세 그대로).
         Vector3 center = transform.TransformPoint(_localCenter);

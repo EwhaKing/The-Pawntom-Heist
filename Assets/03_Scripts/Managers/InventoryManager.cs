@@ -167,11 +167,13 @@ public class InventoryManager : NetworkBehaviour
 
         // 사망 드롭과 같은 경로: NetworkItem.Spawned 가 드롭 크기·바닥 높이를 맞추고 모든 피어에 자세를 복제한다.
         // 그쪽은 DropPosition 을 바닥 높이로 읽으므로 콜라이더 바닥 보정이 들어간 위치가 아니라 바닥 위치를 넘긴다.
+        // 크기 배율도 연출(TryPredictDrop)과 같은 값을 넘겨, 모든 피어가 손에서 내려놓던 크기 그대로 보게 한다.
         FindDropPose(prefab.transform, out Vector3 position, out Quaternion rotation, out float groundY);
         Vector3 groundPosition = new Vector3(position.x, groundY, position.z);
+        float dropScale = PrefabFootprint(prefab.transform).DropScale;
         NetworkObject spawned = Runner.Spawn(prefab, groundPosition, rotation,
             onBeforeSpawned: (runner, spawnedObject) =>
-                spawnedObject.GetComponent<NetworkItem>().InitializeDeathDrop(itemId, groundPosition, rotation));
+                spawnedObject.GetComponent<NetworkItem>().InitializeDeathDrop(itemId, groundPosition, rotation, dropScale));
 
         if (spawned == null)
         {
@@ -209,6 +211,8 @@ public class InventoryManager : NetworkBehaviour
 
         FindDropPose(data.modelPrefab.transform, out position, out rotation, out _);
         dropScale = PrefabFootprint(data.modelPrefab.transform).DropScale;
+        // 실제 아이템은 콜라이더 바닥을 땅 위 DropGroundClearance 에 둔다(NetworkItem.Spawned). 연출도 같은 높이에 내려놓는다.
+        position.y += NetworkItem.DropGroundClearance;
         return true;
     }
 
@@ -713,11 +717,12 @@ public class InventoryManager : NetworkBehaviour
             Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.7f;
             Vector3 position = PlayerDeathPlacement.GroundPoint(deathPosition + offset, transform, out _);
             Quaternion rotation = Quaternion.Euler(0f, i * 90f, 0f);
+            float dropScale = PrefabFootprint(prefab.transform).DropScale;
             try
             {
                 NetworkObject dropped = Runner.Spawn(prefab, position, rotation,
                     onBeforeSpawned: (runner, spawned) =>
-                        spawned.GetComponent<NetworkItem>().InitializeDeathDrop(itemId, position, rotation));
+                        spawned.GetComponent<NetworkItem>().InitializeDeathDrop(itemId, position, rotation, dropScale));
                 if (dropped == null)
                 {
                     completed = false;

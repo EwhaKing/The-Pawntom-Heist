@@ -307,7 +307,9 @@ public class PlayerController : NetworkBehaviour
 
         moveDirection.y = 0f;
 
-        float moveSpeed = (isSprinting ? sprintSpeed : walkSpeed) * WeightSpeedRatio() * SprinklerSpeedRatio();
+        // 치트 배율은 [Networked] 플래그에서 읽는다: 입력 권한의 예측과 호스트가 같은 값을 써서 되돌림이 없다.
+        float moveSpeed = (isSprinting ? sprintSpeed : walkSpeed) * WeightSpeedRatio() * SprinklerSpeedRatio()
+            * Pawntom.Player.Core.CheatModifiers.MoveSpeedMultiplier(_playerData.CheatEnabled);
 
         _controller.maxSpeed = moveSpeed;
 

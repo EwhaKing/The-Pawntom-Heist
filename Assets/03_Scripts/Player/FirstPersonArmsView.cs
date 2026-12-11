@@ -123,7 +123,17 @@ public class FirstPersonArmsView : MonoBehaviour
         public float Duration;
         public bool RequestDropOnLand;
         public float LingerAfterLand;
+        public int ItemId;
     }
+
+    // 버린 물건: 실제 아이템이 생길 때까지 기다리는 최대 시간(거부·큰 지연이면 연출만 치우고 손을 원래대로).
+    private const float DropHandoffTimeout = 1.5f;
+
+    // 실제 아이템과 연출 복제물이 같은 물건으로 볼 수 있는 거리(m). 놓는 자리 계산이 같아 보통 수 cm 안이다.
+    private const float DropHandoffRadius = 1f;
+
+    // 실제 아이템으로 넘겨준 직후, 슬롯이 비는 것을 "교체 동작" 없이 바로 빈손으로 받기 위한 표시.
+    private bool _dropHandedOff;
 
     private void Awake()
     {
@@ -139,6 +149,7 @@ public class FirstPersonArmsView : MonoBehaviour
     {
         PlayerInteraction.LocalInteracted -= HandleInteracted;
         PlayerInteraction.LocalItemPickedUp -= HandleItemPickedUp;
+        NetworkItem.DropSpawned -= HandleDropSpawned;
 
         if (InputManager.Instance != null)
         {
@@ -183,6 +194,12 @@ public class FirstPersonArmsView : MonoBehaviour
 
         if (dead)
         {
+            // 내려놓던 연출이 공중에 남지 않게(사망 드롭은 호스트가 따로 만든다).
+            if (_flight != null)
+            {
+                ClearFlight();
+            }
+
             return;
         }
 
@@ -301,6 +318,7 @@ public class FirstPersonArmsView : MonoBehaviour
 
         PlayerInteraction.LocalInteracted += HandleInteracted;
         PlayerInteraction.LocalItemPickedUp += HandleItemPickedUp;
+        NetworkItem.DropSpawned += HandleDropSpawned;
 
         if (InputManager.Instance != null)
         {
@@ -482,13 +500,41 @@ public class FirstPersonArmsView : MonoBehaviour
             ToScale = template.RootScale * dropScale,
             Duration = dropFlySeconds,
             RequestDropOnLand = true,
-            LingerAfterLand = 0.35f
+            // 착지 뒤에는 실제 아이템이 생기는 순간(HandleDropSpawned) 바로 치운다. 이 시간은 그게 오지 않을 때의 한도다.
+            LingerAfterLand = DropHandoffTimeout,
+            ItemId = _heldItemId
         };
 
         visual.transform.SetPositionAndRotation(held.position, held.rotation);
         visual.transform.localScale = held.lossyScale;
         _heldVisual.SetActive(false);
-        _suppressHeldUntil = Time.time + dropFlySeconds + 0.5f;
+        _dropHandedOff = false;
+        // 손 모델은 실제 아이템으로 넘겨줄 때까지 숨긴다(지연이 커도 손에 다시 나타났다 사라지지 않게).
+        _suppressHeldUntil = float.MaxValue;
+    }
+
+    /// <summary>
+    /// 실제 드롭 아이템이 이 피어에 생겼다. 내가 내려놓던 그 물건이면 복제물을 같은 프레임에 꺼서
+    /// 잠깐 두 개로 보이지 않게 한다(실제 아이템은 같은 자리·회전·크기로 생긴다).
+    /// </summary>
+    private void HandleDropSpawned(NetworkItem item)
+    {
+        if (_flight == null || _flight.ToHand || _flight.RequestDropOnLand || item == null ||
+            item.ItemId != _flight.ItemId ||
+            (item.transform.position - _flight.ToPosition).sqrMagnitude > DropHandoffRadius * DropHandoffRadius)
+        {
+            return;
+        }
+
+        if (_flight.Visual != null)
+        {
+            _flight.Visual.SetActive(false); // Destroy 는 프레임 끝에 일어난다. 이번 프레임에도 그려지지 않게 먼저 끈다.
+        }
+
+        ClearFlight();
+        _dropHandedOff = true;
+        // 슬롯이 비는 것은 같은 틱에 오지만, 혹시 늦어도 손에 잠깐 다시 보이지 않게 조금 더 숨긴다.
+        _suppressHeldUntil = Time.time + 0.5f;
     }
 
     private void UpdateFlight(float dt)
@@ -542,10 +588,12 @@ public class FirstPersonArmsView : MonoBehaviour
             }
         }
 
-        // 실제 아이템이 네트워크로 생길 때까지 같은 자리에 잠깐 남겨 둔다(빈틈 없이 이어지도록)
+        // 실제 아이템이 네트워크로 생길 때까지 같은 자리에 남겨 둔다(생기는 순간 HandleDropSpawned 가 치운다).
+        // 한도 안에 오지 않으면(버리기 거부·큰 지연) 연출만 치우고 손 모델 숨김을 푼다.
         if (u >= 1f && _flight.Time >= _flight.Duration + _flight.LingerAfterLand)
         {
             ClearFlight();
+            _suppressHeldUntil = 0f;
         }
     }
 
@@ -575,9 +623,10 @@ public class FirstPersonArmsView : MonoBehaviour
                 _expectPickupId = 0;
                 SetHeld(current);
             }
-            else if (_flight != null && !_flight.ToHand && current == InventoryManager.EmptySlot)
+            else if (((_flight != null && !_flight.ToHand) || _dropHandedOff) && current == InventoryManager.EmptySlot)
             {
                 // 방금 버린 물건: 손은 이미 비어 보인다
+                _dropHandedOff = false;
                 SetHeld(current);
             }
             else

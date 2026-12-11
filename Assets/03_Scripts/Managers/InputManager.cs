@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 /// <summary>
 /// 로컬 플레이어의 입력을 수집하여
@@ -94,6 +95,14 @@ public class InputManager : PawntomSingleton<InputManager>
     /// <summary>Q 가 눌렸다(<see cref="DeferDropToArms"/> 가 켜져 있을 때만).</summary>
     public event Action DropPressed;
 
+    /// <summary>
+    /// 치트 시퀀스(한글 자판 "치트" = C-L-X-M 물리 키)를 다 쳤다. 로컬 플레이어(PlayerData)가 호스트에 켜기/끄기를 요청한다.
+    /// 게임 플레이 입력이 켜져 있을 때만(로비·메뉴·대사·해킹 중 제외) 센다.
+    /// </summary>
+    public event Action CheatCodeEntered;
+
+    private readonly Pawntom.Player.Core.CheatCodeSequence _cheatCode = new Pawntom.Player.Core.CheatCodeSequence();
+
     /// <summary>다음 네트워크 입력에 "버리기"를 한 번 싣는다.</summary>
     public void RequestDrop()
     {
@@ -159,6 +168,8 @@ public class InputManager : PawntomSingleton<InputManager>
 
         if (keyboard != null)
         {
+            DetectCheatCode(keyboard);
+
             if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) _pendingSlot = 0;
             else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) _pendingSlot = 1;
             else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) _pendingSlot = 2;
@@ -196,6 +207,43 @@ public class InputManager : PawntomSingleton<InputManager>
     }
 
     private const int MaxScrollSteps = 4;
+
+    /// <summary>
+    /// 이번 프레임에 눌린 키를 치트 시퀀스에 넣는다. Input System 의 Key 는 글자가 아니라 키 위치(물리 키)라
+    /// 한글 입력기가 켜져 있어도 ㅊ 자리는 Key.C 다. 키를 누른 프레임에만 키 목록을 훑는다(할당 없음).
+    /// </summary>
+    private void DetectCheatCode(Keyboard keyboard)
+    {
+        if (!keyboard.anyKey.wasPressedThisFrame)
+        {
+            return;
+        }
+
+        float now = Time.unscaledTime;
+        var keys = keyboard.allKeys;
+
+        for (int i = 0; i < keys.Count; i++)
+        {
+            KeyControl key = keys[i];
+
+            if (key == null || !key.wasPressedThisFrame)
+            {
+                continue;
+            }
+
+            if (_cheatCode.Feed(ToCheatLetter(key.keyCode), now))
+            {
+                CheatCodeEntered?.Invoke();
+            }
+        }
+    }
+
+    private static char ToCheatLetter(Key key)
+    {
+        return key >= Key.A && key <= Key.Z
+            ? (char)('A' + (key - Key.A))
+            : Pawntom.Player.Core.CheatCodeSequence.OtherKey;
+    }
 
     private void ClearPending()
     {
