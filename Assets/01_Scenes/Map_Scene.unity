@@ -80193,6 +80193,7 @@ MonoBehaviour:
     gamePrefab: {fileID: 8543788424510351326, guid: d15f5c41b21aff14682ff8f3f4b7cbc3, type: 3}
   testSecurityLevel: 0
   testTriggerKey: 104
+  cancelKey: 27
 --- !u!4 &1394358609
 Transform:
   m_ObjectHideFlags: 0
@@ -82475,6 +82476,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e7602f337428bd14084a3b527f131958, type: 2}
   - {fileID: 11400000, guid: 876ed7bdb3cb0634083eb225e128bbef, type: 2}
   - {fileID: 11400000, guid: e560b419e8bf4b64e890cc92f4fe6201, type: 2}
+  - {fileID: 11400000, guid: 7c24530ba31c11a4eb98f668518c5fca, type: 2}
 --- !u!4 &1447669703
 Transform:
   m_ObjectHideFlags: 0
