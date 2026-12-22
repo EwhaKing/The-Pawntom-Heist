@@ -1,0 +1,177 @@
+using Pawntom.Enemy.Authoring;
+using Pawntom.Stage;
+using UnityEngine;
+
+/// <summary>
+/// 덕트 출입의 물리 쪽 도우미: 시야 가림, 비어 있는 도착 자리, 몸 옮기기. <see cref="PlayerController"/> 가 하나씩 갖는다.
+/// 상태를 갖지 않는다(진행 상태는 PlayerController 의 [Networked] 값). 버퍼를 재사용해 GC 할당이 없다.
+/// </summary>
+public sealed class VentTraveler
+{
+    private const float FloorSearch = 0.35f;     // 지정한 서는 점과 실제 바닥의 높이 차이 허용(m)
+    private const float MinFloorNormalY = 0.7f;
+    private const float OccupancyRadius = 0.9f;  // 벽에 살짝 닿는 것은 막힘으로 보지 않는다
+    private const float MinDistance = 0.01f;
+
+    private readonly Transform _body;
+    private readonly CharacterController _controller;
+    private readonly RaycastHit[] _hits = new RaycastHit[16];
+    private readonly Collider[] _overlaps = new Collider[16];
+
+    public VentTraveler(Transform body, CharacterController controller)
+    {
+        _body = body;
+        _controller = controller;
+    }
+
+    private float Radius
+    {
+        get { return _controller.radius * _body.lossyScale.x; }
+    }
+
+    private float HalfHeight
+    {
+        get { return _controller.height * _body.lossyScale.y * 0.5f; }
+    }
+
+    private float CenterHeight
+    {
+        get { return _controller.center.y * _body.lossyScale.y; }
+    }
+
+    /// <summary>바닥 표면에서 피벗까지의 높이. CharacterController 는 바닥에서 skinWidth 만큼 떠서 선다.</summary>
+    private float PivotAboveFloor
+    {
+        get { return HalfHeight - CenterHeight + _controller.skinWidth; }
+    }
+
+    /// <summary>눈에서 그릴까지 벽·문이 가리지 않는가. 그릴이 달린 덕트 자신과 사람·적은 가림이 아니다.</summary>
+    public bool HasClearView(Vector3 eye, VentGrille grille)
+    {
+        Vector3 delta = grille.AimPoint - eye;
+        float distance = delta.magnitude;
+        Transform duct = grille.Duct != null ? grille.Duct.transform : grille.transform;
+        return distance < MinDistance || !IsPathBlocked(eye, delta / distance, distance, duct);
+    }
+
+    /// <summary>
+    /// 서는 점 근처에서 몸이 들어갈 빈 자리를 찾는다. 다른 플레이어가 서 있으면 둘레의 다음 자리를 고른다.
+    /// </summary>
+    /// <param name="floorPoint">바닥 표면의 점.</param>
+    /// <param name="yaw">그릴의 수평 회전각(도).</param>
+    /// <param name="pivot">찾은 자리의 플레이어 피벗 위치.</param>
+    public bool TryFindLanding(Vector3 floorPoint, float yaw, out Vector3 pivot)
+    {
+        Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+        Vector3 bodyOffset = Vector3.up * (PivotAboveFloor + CenterHeight);
+        Vector3 origin = floorPoint + bodyOffset;
+
+        for (int i = 0; i < VentTravelRule.LandingCandidateCount; i++)
+        {
+            Vector3 offset = rotation * LevelLayoutData.ToUnity(VentTravelRule.LandingOffset(i));
+            Vector3 center = origin + offset;
+            float distance = offset.magnitude;
+
+            // 벽 너머 자리로 옮기지 않는다.
+            if (distance > MinDistance && IsPathBlocked(origin, offset / distance, distance, null))
+            {
+                continue;
+            }
+
+            if (!TryFindFloor(center, bodyOffset.y, out float floorY))
+            {
+                continue;
+            }
+
+            Vector3 candidate = new Vector3(center.x, floorY + PivotAboveFloor, center.z);
+
+            if (!IsOccupied(candidate))
+            {
+                pivot = candidate;
+                return true;
+            }
+        }
+
+        pivot = default;
+        return false;
+    }
+
+    /// <summary>이동하는 사이 도착 자리에 누가 들어섰으면 둘레의 빈 자리로 바꾼다. 빈 자리가 없으면 원래 자리.</summary>
+    public Vector3 ResolveArrival(Vector3 pivot, float yaw)
+    {
+        return IsOccupied(pivot) && TryFindLanding(pivot + Vector3.down * PivotAboveFloor, yaw, out Vector3 free)
+            ? free
+            : pivot;
+    }
+
+    public void SetPosition(Vector3 position)
+    {
+        // CharacterController 가 켜져 있으면 transform 직접 대입이 덮어써진다.
+        _controller.enabled = false;
+        _body.position = position;
+        _controller.enabled = true;
+    }
+
+    private bool IsOccupied(Vector3 pivot)
+    {
+        Vector3 center = pivot + Vector3.up * CenterHeight;
+        Vector3 offset = Vector3.up * Mathf.Max(0f, HalfHeight - Radius);
+        int count = Physics.OverlapCapsuleNonAlloc(center + offset, center - offset, Radius * OccupancyRadius, _overlaps,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+        for (int i = 0; i < count; i++)
+        {
+            if (!_overlaps[i].transform.IsChildOf(_body))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsPathBlocked(Vector3 origin, Vector3 direction, float distance, Transform ignored)
+    {
+        int count = Physics.RaycastNonAlloc(origin, direction, _hits, distance,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+        for (int i = 0; i < count; i++)
+        {
+            Collider hit = _hits[i].collider;
+
+            if (!IsCreature(hit) && (ignored == null || !hit.transform.IsChildOf(ignored)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool TryFindFloor(Vector3 center, float expectedDrop, out float floorY)
+    {
+        int count = Physics.RaycastNonAlloc(center, Vector3.down, _hits, expectedDrop + FloorSearch,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        float nearest = float.MaxValue;
+        int found = -1;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (_hits[i].distance < nearest && !IsCreature(_hits[i].collider))
+            {
+                nearest = _hits[i].distance;
+                found = i;
+            }
+        }
+
+        floorY = found >= 0 ? _hits[found].point.y : 0f;
+        return found >= 0 && nearest >= expectedDrop - FloorSearch && _hits[found].normal.y >= MinFloorNormalY;
+    }
+
+    // 플레이어(나 포함)와 적. 움직이므로 벽·바닥으로 세지 않는다. 키를 누른 틱과 도착 틱에만 불린다.
+    private static bool IsCreature(Collider collider)
+    {
+        return collider.GetComponentInParent<PlayerController>() != null ||
+               collider.GetComponentInParent<EnemyAgent>() != null;
+    }
+}

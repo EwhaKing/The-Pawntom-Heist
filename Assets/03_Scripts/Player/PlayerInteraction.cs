@@ -1,5 +1,6 @@
 using Fusion;
 using Pawntom.Network;
+using Pawntom.Stage;
 using UnityEngine;
 
 /// <summary>
@@ -16,6 +17,7 @@ using UnityEngine;
 /// - 분전반(SecurityNode) 길게 누르기 캐스팅 시작
 /// - NetworkItem 획득 및 인벤토리 추가
 /// - 획득한 월드 아이템 제거 요청
+/// - 천장 덕트 그릴 안내. 출입 자체는 PlayerController 가 네트워크 입력으로 처리하고, 여기서는 그 누름을 다른 대상에 쓰지 않는다
 ///
 /// 사용 위치:
 /// - Player 프리팹 루트 오브젝트
@@ -63,6 +65,8 @@ public class PlayerInteraction : NetworkBehaviour
     [SerializeField] private LayerMask interactLayerMask = ~0;
 
     private PlayerData _playerData;
+    private PlayerController _playerController;
+    private bool _isLocalPlayer;
     private InventoryManager inventoryManager;
     private VaultKeyInventoryBridge _keyBridge;
 
@@ -99,6 +103,8 @@ public class PlayerInteraction : NetworkBehaviour
     public override void Spawned()
     {
         _playerData = GetComponent<PlayerData>();
+        _playerController = GetComponent<PlayerController>();
+        _isLocalPlayer = Object.HasInputAuthority;
         inventoryManager = GetComponent<InventoryManager>();
         _keyBridge = GetComponent<VaultKeyInventoryBridge>();
 
@@ -132,6 +138,11 @@ public class PlayerInteraction : NetworkBehaviour
         );
     }
 
+    public override void Despawned(NetworkRunner runner, bool hasState)
+    {
+        ClearVentHint();
+    }
+
     /// <summary>
     /// 로컬 플레이어의 E키 입력을 확인
     ///
@@ -152,12 +163,14 @@ public class PlayerInteraction : NetworkBehaviour
         if (GameplayInputBlocker.IsBlocked ||
             Hacking.HackingManager.AnyHackingActive)
         {
+            ClearVentHint();
             return;
         }
 
         // 연출 중 잠금(튜토리얼 대사·오프닝 등)으로 게임 입력이 꺼져 있으면 상호작용·안내도 막는다.
         if (InputManager.Instance != null && !InputManager.Instance.IsGameplayInputEnabled)
         {
+            ClearVentHint();
             return;
         }
 
@@ -196,10 +209,82 @@ public class PlayerInteraction : NetworkBehaviour
         InteractPrompt.Show(_promptName);
     }
 
+    // ==========================================
+    // 천장 덕트 그릴
+    // ==========================================
+
+    private enum VentAim
+    {
+        None,
+
+        /// <summary>E 를 누르면 환풍구를 쓴다.</summary>
+        Ready,
+
+        /// <summary>환풍구를 쓰는 중이거나 겨눔의 경계다. 다른 상호작용에도 쓰지 않는다.</summary>
+        Reserved,
+
+        /// <summary>그릴을 겨눴지만 탈 수 없는 캐릭터다. 다른 상호작용은 그대로 된다.</summary>
+        WrongCat,
+    }
+
+    /// <summary>
+    /// 이번 누름이 환풍구 몫인가. PlayerController 의 틱 판정과 같은 함수로 묻는다. 화면(Update)과 틱의 자세가 조금 달라
+    /// 한쪽은 환풍구, 한쪽은 아이템으로 보는 일이 없게, 판정 경계 바로 바깥도 환풍구 몫으로 비워 둔다.
+    /// </summary>
+    private VentAim ResolveVentAim(out VentGrille grille, out VentUse use)
+    {
+        grille = null;
+        use = VentUse.None;
+
+        if (_playerController == null || !VentGrille.Any)
+        {
+            return VentAim.None;
+        }
+
+        if (_playerController.IsVentRiding)
+        {
+            return VentAim.Reserved;
+        }
+
+        bool canPass = VentPassage.CanPlayerPass(_playerData);
+        grille = _playerController.FindVentTarget(false, out use);
+
+        if (grille != null)
+        {
+            return canPass || use == VentUse.Exit ? VentAim.Ready : VentAim.WrongCat;
+        }
+
+        bool nearVent = _playerController.FindVentTarget(true, out VentUse nearUse) != null;
+        return nearVent && (canPass || nearUse == VentUse.Exit) ? VentAim.Reserved : VentAim.None;
+    }
+
+    private void ClearVentHint()
+    {
+        // 정적 표시 상태라 내 플레이어만 지운다.
+        if (_isLocalPlayer)
+        {
+            VentGrille.SetLocalBlocked(null);
+        }
+    }
+
     private string ResolvePromptName()
     {
         // 죽은 동안에는 안내를 띄우지 않는다(E 도 막혀 있다).
         if (_playerData != null && _playerData.IsDead)
+        {
+            ClearVentHint();
+            return null;
+        }
+
+        VentAim ventAim = ResolveVentAim(out VentGrille grille, out VentUse ventUse);
+        VentGrille.SetLocalBlocked(ventAim == VentAim.WrongCat ? grille : null);
+
+        if (ventAim == VentAim.Ready)
+        {
+            return grille.PromptName(ventUse);
+        }
+
+        if (ventAim == VentAim.Reserved)
         {
             return null;
         }
@@ -320,6 +405,20 @@ public class PlayerInteraction : NetworkBehaviour
     {
         if (Object == null || !Object.IsValid || !Object.HasInputAuthority ||
             (_playerData != null && _playerData.IsDead))
+        {
+            return;
+        }
+
+        // 환풍구 출입은 PlayerController 가 같은 누름을 네트워크 입력으로 받아 처리한다. 여기서는 다른 대상에 쓰지 않는다.
+        VentAim ventAim = ResolveVentAim(out VentGrille grille, out _);
+
+        if (ventAim == VentAim.Ready)
+        {
+            LocalInteracted?.Invoke(grille.AimPoint);
+            return;
+        }
+
+        if (ventAim == VentAim.Reserved)
         {
             return;
         }
@@ -969,6 +1068,11 @@ public class PlayerInteraction : NetworkBehaviour
             RPC_PickupFeedback((int)PickupFeedback.RequesterDead, "획득 거절: 호스트에서 이 플레이어를 사망 상태로 판정했습니다.");
             return;
         }
+        if (_playerController != null && _playerController.IsVentRiding)
+        {
+            RPC_PickupFeedback((int)PickupFeedback.Blocked, "획득 거절: 호스트에서 이 플레이어가 환풍구를 오르내리는 중입니다.");
+            return;
+        }
         if (itemObject == null || !itemObject.IsValid || itemObject.Runner != Runner)
         {
             RPC_PickupFeedback((int)PickupFeedback.ItemNotFound, "획득 거절: 호스트에서 요청한 네트워크 아이템을 찾을 수 없습니다.");
@@ -1008,6 +1112,7 @@ public class PlayerInteraction : NetworkBehaviour
         }
         RPC_PickupFeedback((int)PickupFeedback.Accepted, $"획득 성공: {itemObject.name}, ItemId={item.ItemId}");
         item.IsPickedUp = true;
+        _playerController?.NotifyInteractionConsumed();
         Runner.Despawn(itemObject);
     }
 

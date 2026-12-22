@@ -1,5 +1,6 @@
 using Fusion;
 using Pawntom.Enemy.Authoring;
+using Pawntom.Stage;
 using UnityEngine;
 
 [RequireComponent(typeof(NetworkCharacterController))]
@@ -51,6 +52,10 @@ public class PlayerController : NetworkBehaviour
     [SerializeField, Min(0.01f)] private float _contactDamageInterval = 1f;
     [Networked] private TickTimer ContactDamageCooldown { get; set; }
 
+    [Header("Ceiling Vent (카오스 삼색 전용 천장 덕트)")]
+    [Tooltip("그릴로 끌려 올라가거나 내려오는 데 걸리는 시간(초)")]
+    [SerializeField, Min(0.05f)] private float _ventRideSeconds = 0.6f;
+
     private NetworkCharacterController _controller;
     private PlayerData _playerData;
     private InventoryManager _inventory;
@@ -69,6 +74,12 @@ public class PlayerController : NetworkBehaviour
         _playerData = GetComponent<PlayerData>();
         _inventory = GetComponent<InventoryManager>();
         _parkour = GetComponent<PlayerParkour>();
+        _ventTraveler = new VentTraveler(transform, GetComponent<CharacterController>());
+
+        if (playerCamera != null)
+        {
+            _eyeHeight = playerCamera.transform.position.y - transform.position.y;
+        }
     }
 
     /// <summary>
@@ -192,15 +203,37 @@ public class PlayerController : NetworkBehaviour
             {
                 _controller.Velocity = Vector3.zero;
                 _parkour?.ResetState();
+                ResetVentState();
             }
             return;
         }
 
-        TryStartleHop();
+        // 덕트를 오르내리는 중이면 이번 틱 이동을 환풍구가 맡는다. 입력이 한 틱 빠져도 멈추지 않게 입력보다 먼저 진행한다.
+        bool ventRiding = TickVentRide();
+
+        if (VentState == VentPhase.None)
+        {
+            TryStartleHop();
+        }
 
         if (!GetInput(out NetworkInputData input)) { return; }
 
         HandleLook(input.Look);
+
+        bool interactDown = input.Buttons.IsSet((int)InputButton.Interact);
+        bool interactPressed = VentTravelRule.IsPressEdge(interactDown, VentInteractHeld);
+        VentInteractHeld = interactDown;
+
+        if (ventRiding || TryUseVent(interactPressed))
+        {
+            if (Object.HasStateAuthority)
+            {
+                _playerData.IsSprinting = false;
+            }
+
+            _previousButtons = input.Buttons;
+            return;
+        }
 
         bool wantsToSprint =
             input.Buttons.IsSet((int)InputButton.Sprint) &&
@@ -215,8 +248,11 @@ public class PlayerController : NetworkBehaviour
         NetworkButtons released =
             input.Buttons.GetReleased(_previousButtons);
 
+        // 좁은 덕트 안에서는 걷기만 한다. 점프·파쿠르로 덕트 벽에 붙거나 뚫고 나가지 않게 둘 다 돌리지 않는다.
+        bool inDuct = VentState == VentPhase.InDuct;
+
         // 벽 매달림·철봉·턱 넘기·도약 중에는 파쿠르가 이번 틱 이동을 맡는다.
-        if (_parkour != null && _parkour.Simulate(input, pressed))
+        if (!inDuct && _parkour != null && _parkour.Simulate(input, pressed))
         {
             _previousButtons = input.Buttons;
             return;
@@ -231,7 +267,7 @@ public class PlayerController : NetworkBehaviour
             return;
         }
 
-        if (pressed.IsSet(InputButton.Jump))
+        if (!inDuct && pressed.IsSet(InputButton.Jump))
         {
             HandleJump();
         }
@@ -291,7 +327,192 @@ public class PlayerController : NetworkBehaviour
         _previousButtons = default;
         ContactDamageCooldown = TickTimer.None;
         _parkour?.ResetState();
+        ClearVentState();
         if (playerCamera != null) playerCamera.transform.localRotation = Quaternion.identity;
+    }
+
+    // ───────────────────────── 천장 덕트 ─────────────────────────
+    // 네트워크 입력의 Interact 를 틱 안에서 판정한다. 호스트와 내 클라이언트(예측)가 같은 코드를 돌리고, 그릴은 각자의
+    // 시뮬레이션 위치·시점으로 직접 고른다. 클라이언트가 위치나 그릴을 보내지 않으므로 믿어야 할 값이 없다.
+    // 진행 상태는 전부 [Networked] 라 되돌려 다시 돌려도 같은 결과가 나오고, 호스트의 판정과 다르면 호스트 값으로 맞춰진다.
+
+    private const float DefaultEyeHeight = 0.8f;
+
+    // 아이템 줍기에 쓴 누름이 늦게 도착한 입력 틱에서 환풍구 출입으로 또 쓰이지 않게 막는 시간.
+    private const float VentLockSeconds = 0.25f;
+
+    [Networked] private VentPhase VentState { get; set; }
+    [Networked] private Vector3 VentFrom { get; set; }
+    [Networked] private Vector3 VentAxis { get; set; } // 그릴의 세로축(X·Z 만 쓴다)
+    [Networked] private Vector3 VentTo { get; set; }   // 덕트 안에 있는 동안에는 덕트 바닥 높이의 기준으로 남는다
+    [Networked] private float VentYaw { get; set; }
+    [Networked] private float VentElapsed { get; set; }
+
+    // 누름 판정용 직전 상태. _previousButtons 는 되돌려지지 않는 로컬 값이라 재시뮬레이션에서 없는 누름이 생길 수 있어 따로 둔다.
+    [Networked] private NetworkBool VentInteractHeld { get; set; }
+    [Networked] private TickTimer VentLockTimer { get; set; }
+
+    private VentTraveler _ventTraveler;
+    private float _eyeHeight = DefaultEyeHeight;
+
+    /// <summary>그릴을 통해 오르내리는 중이다(다른 상호작용을 받지 않는다).</summary>
+    public bool IsVentRiding
+    {
+        get { return Object != null && Object.IsValid && VentTravelRule.IsRiding(VentState); }
+    }
+
+    /// <summary>
+    /// 지금 자세로 쓸 수 있는 그릴. 안내 표시(PlayerInteraction)와 틱 판정이 함께 쓴다. 캐릭터 종류는 보지 않는다.
+    /// </summary>
+    /// <param name="loose">true 면 조금 넓게, 파쿠르 중에도 찾는다(<see cref="VentTravelRule.TryScoreEnter"/>).</param>
+    public VentGrille FindVentTarget(bool loose, out VentUse use)
+    {
+        use = VentUse.None;
+
+        if (!VentGrille.Any || (!loose && IsParkourActive))
+        {
+            return null;
+        }
+
+        Vector3 feet = transform.position;
+        Vector3 eye = feet + Vector3.up * _eyeHeight;
+        Vector3 look = Quaternion.Euler(ViewPitch, transform.eulerAngles.y, 0f) * Vector3.forward;
+        VentGrille grille = VentGrille.Find(feet, eye, look, loose, out use);
+
+        if (grille != null && use == VentUse.Enter && !_ventTraveler.HasClearView(eye, grille))
+        {
+            use = VentUse.None;
+            return null;
+        }
+
+        return grille;
+    }
+
+    /// <summary>호스트가 이 플레이어의 누름을 다른 상호작용(아이템 줍기)에 썼다. 잠깐 환풍구를 타지 않는다.</summary>
+    public void NotifyInteractionConsumed()
+    {
+        if (Object.HasStateAuthority)
+        {
+            VentLockTimer = TickTimer.CreateFromSeconds(Runner, VentLockSeconds);
+        }
+    }
+
+    private bool IsParkourActive
+    {
+        get { return _parkour != null && _parkour.Mode != ParkourMode.None; }
+    }
+
+    private bool TryUseVent(bool pressed)
+    {
+        if (!pressed)
+        {
+            return false;
+        }
+
+        VentGrille grille = FindVentTarget(false, out VentUse use);
+
+        if (grille == null)
+        {
+            return false;
+        }
+
+        VentDecision decision = VentTravelRule.Decide(new VentUseRequest
+        {
+            Pressed = true,
+            Target = use,
+            CatAllowed = VentPassage.CanPlayerPass(_playerData),
+            Dead = _playerData.IsDead,
+            Parkouring = IsParkourActive,
+            Locked = !VentLockTimer.ExpiredOrNotRunning(Runner),
+            Phase = VentState,
+        });
+
+        if (decision != VentDecision.Enter && decision != VentDecision.Exit)
+        {
+            return false;
+        }
+
+        bool entering = decision == VentDecision.Enter;
+
+        if (!_ventTraveler.TryFindLanding(entering ? grille.DuctPoint : grille.FloorPoint, grille.Yaw, out Vector3 landing))
+        {
+            if (Runner.IsForward && Object.HasInputAuthority)
+            {
+                InteractPrompt.Flash("환풍구 건너편이 막혀 있습니다", InteractPrompt.WarningColor);
+            }
+
+            return false;
+        }
+
+        VentFrom = transform.position;
+        VentAxis = grille.AimPoint;
+        VentTo = landing;
+        VentYaw = grille.Yaw;
+        VentElapsed = 0f;
+        VentState = entering ? VentPhase.Climbing : VentPhase.Dropping;
+        _controller.Velocity = Vector3.zero;
+        _controller.Grounded = false;
+        return true;
+    }
+
+    /// <returns>이번 틱 이동을 환풍구가 맡았다.</returns>
+    private bool TickVentRide()
+    {
+        if (!Object.HasStateAuthority && !Object.HasInputAuthority)
+        {
+            return false;
+        }
+
+        if (!VentTravelRule.IsRiding(VentState))
+        {
+            // 텔레포트 등으로 덕트를 떠났으면 점프·파쿠르 금지가 남지 않게 푼다.
+            if (VentState == VentPhase.InDuct && VentTravelRule.HasLeftDuct(transform.position.y, VentTo.y))
+            {
+                VentState = VentPhase.None;
+            }
+
+            return false;
+        }
+
+        VentElapsed += Runner.DeltaTime;
+        float progress = VentTravelRule.Progress(VentElapsed, _ventRideSeconds);
+        Vector3 before = transform.position;
+
+        if (progress >= 1f)
+        {
+            VentTo = _ventTraveler.ResolveArrival(VentTo, VentYaw);
+            _ventTraveler.SetPosition(VentTo);
+            VentState = VentTravelRule.PhaseAfterArrival(VentState);
+            _controller.Velocity = Vector3.zero;
+            _controller.Grounded = true;
+            return true;
+        }
+
+        Vector3 target = LevelLayoutData.ToUnity(VentTravelRule.Evaluate(
+            LevelLayoutData.ToStage(VentFrom), LevelLayoutData.ToStage(VentAxis), LevelLayoutData.ToStage(VentTo), progress));
+        _ventTraveler.SetPosition(target);
+        _controller.Velocity = (target - before) * Runner.TickRate;
+        _controller.Grounded = false;
+        return true;
+    }
+
+    /// <summary>사망: 오르내리던 몸이 공중에 멈추지 않게 아래쪽 자리에 두고 상태를 지운다.</summary>
+    private void ResetVentState()
+    {
+        if (VentTravelRule.IsRiding(VentState))
+        {
+            _ventTraveler.SetPosition(VentState == VentPhase.Climbing ? VentFrom : VentTo);
+        }
+
+        ClearVentState();
+    }
+
+    private void ClearVentState()
+    {
+        VentState = VentPhase.None;
+        VentElapsed = 0f;
+        VentLockTimer = TickTimer.None;
+        VentInteractHeld = true; // 키를 누른 채 되살아나도 한 번 떼기 전까지는 누름으로 세지 않는다
     }
 
     private void HandleMove(Vector2 moveInput, bool isSprinting)

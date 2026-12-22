@@ -33,6 +33,26 @@ namespace Pawntom.Enemy.Core
         [Tooltip("다른 적과 목적지가 겹칠 때 둘 최소 간격(m). 0 이면 비키지 않는다(같은 웨이포인트·소집 좌표에서 겹침)")]
         [SerializeField] private float _separationDistance = 1.3f;
 
+        [Tooltip("순찰·조사 중 멈출 때 감속에 걸리는 시간(초). 0 이면 즉시 멈춘다. 경계(하울링)와 스턴은 이 값과 무관하게 즉시 멈춘다")]
+        [SerializeField, Min(0f)] private float _slowDownSeconds = 0.35f;
+
+        [Tooltip("순찰·조사 이동 중 이 시간(초) 동안 나아가지 못하면 그 지점을 포기하고 다음 지점으로 간다. 0 이면 포기하지 않는다")]
+        [SerializeField, Min(0f)] private float _stuckSeconds = 4f;
+
+        [Tooltip("이 거리(m)보다 적게 움직였으면 나아가지 못한 것으로 본다")]
+        [SerializeField, Min(0.01f)] private float _stuckDistance = 0.5f;
+
+        [Tooltip("바닥에서 이 높이(m)를 넘는 곳에 있는 대상은 닿을 수 없는 것으로 본다(천장 환풍구는 약 3m). 플레이어 점프 높이보다 커야 한다")]
+        [SerializeField, Min(0f)] private float _reachHeight = 1.8f;
+
+        public float SlowDownSeconds { get { return _slowDownSeconds; } }
+
+        public float StuckSeconds { get { return _stuckSeconds; } }
+
+        public float StuckDistance { get { return _stuckDistance; } }
+
+        public float ReachHeight { get { return _reachHeight; } }
+
         public float PatrolSpeed { get { return _patrolSpeed; } }
 
         public float StopDistance { get { return _stopDistance; } }
@@ -86,6 +106,11 @@ namespace Pawntom.Enemy.Core
 
         [Tooltip("웨이포인트 도달 후 다음으로 넘어가기까지의 대기 시간(초)")]
         [SerializeField] private float _waitSeconds = 1.0f;
+
+        [Tooltip("대기 시간에 더하고 빼는 무작위 편차의 최대값(초). 지점마다 다시 뽑는다. 0 이면 늘 같은 시간을 기다린다")]
+        [SerializeField, Min(0f)] private float _waitJitterSeconds = 0.4f;
+
+        public float WaitJitterSeconds { get { return _waitJitterSeconds; } }
 
         public float ArriveDistance { get { return _arriveDistance; } }
 
@@ -147,6 +172,11 @@ namespace Pawntom.Enemy.Core
         [Tooltip("고른 지점이 갈 수 없는 곳일 때 근처에서 갈 수 있는 곳을 찾는 허용 거리(m)")]
         [SerializeField] private float _wanderSampleDistance = 1.5f;
 
+        [Tooltip("추격이 끊긴 뒤, 마지막 위치를 확인하고 나서 대상이 도망가던 방향으로 이만큼(m) 더 가서 확인한다. 0 이면 바로 주변을 배회한다")]
+        [SerializeField, Min(0f)] private float _fleeSearchDistance = 8f;
+
+        public float FleeSearchDistance { get { return _fleeSearchDistance; } }
+
         public float GiveUpSeconds { get { return _giveUpSeconds; } }
 
         public float WanderRadius { get { return _wanderRadius; } }
@@ -157,7 +187,7 @@ namespace Pawntom.Enemy.Core
     }
 
     /// <summary>
-    /// Chase 상태 수치. 지금은 하나뿐이지만 추격 수치가 늘어날 자리다.
+    /// Chase 상태 수치. 시야를 놓친 뒤의 행동과 닿을 수 없는 대상 처리.
     /// </summary>
     [Serializable]
     public class EnemyChaseSettings
@@ -165,7 +195,49 @@ namespace Pawntom.Enemy.Core
         [Tooltip("추격 중 시야를 잃고 조사로 복귀하기까지의 시간(초). 기획서 명시값 5")]
         [SerializeField] private float _loseSightSeconds = 5f;
 
+        [Tooltip("시야를 놓친 직후 대상의 실제 위치를 계속 따라가는 유예(초). 지나면 마지막으로 안 위치와 이동 방향으로 추정한 지점까지만 달린다")]
+        [SerializeField, Min(0f)] private float _trackGraceSeconds = 1f;
+
+        [Tooltip("추정 지점 = 마지막 위치 + 그때의 속도 x 이 시간(초). 0 이면 마지막 위치까지만 간다")]
+        [SerializeField, Min(0f)] private float _predictSeconds = 1.5f;
+
+        [Tooltip("추정 지점이 마지막 위치에서 떨어질 수 있는 최대 거리(m)")]
+        [SerializeField, Min(0f)] private float _predictMaxDistance = 6f;
+
+        [Tooltip("닿을 수 없는 대상을 가장 가까운 지점에서 바라보며 경계하는 시간(초). 지나면 수색으로 넘어간다")]
+        [SerializeField, Min(0f)] private float _unreachableWatchSeconds = 3f;
+
         public float LoseSightSeconds { get { return _loseSightSeconds; } }
+
+        public float TrackGraceSeconds { get { return _trackGraceSeconds; } }
+
+        public float PredictSeconds { get { return _predictSeconds; } }
+
+        public float PredictMaxDistance { get { return _predictMaxDistance; } }
+
+        public float UnreachableWatchSeconds { get { return _unreachableWatchSeconds; } }
+    }
+
+    /// <summary>
+    /// 멈춰 섰을 때 좌우를 살피는 동작의 수치. 순찰 대기와 수색 지점에서 함께 쓴다.
+    /// </summary>
+    [Serializable]
+    public class EnemyLookAroundSettings
+    {
+        [Tooltip("정면에서 좌우로 트는 최대 각도(도). 0 이면 두리번거리지 않는다. 시야각과 합쳐져 볼 수 있는 범위가 넓어진다")]
+        [SerializeField, Range(0f, 120f)] private float _angle = 55f;
+
+        [Tooltip("한쪽을 바라보는 평균 시간(초)")]
+        [SerializeField, Min(0.1f)] private float _glanceSeconds = 0.7f;
+
+        [Tooltip("두리번거릴 때 몸이 도는 속도(도/초). 경계 조준보다 느려야 살피는 것처럼 보인다")]
+        [SerializeField, Min(0f)] private float _turnSpeedDegrees = 180f;
+
+        public float Angle { get { return _angle; } }
+
+        public float GlanceSeconds { get { return _glanceSeconds; } }
+
+        public float TurnSpeedDegrees { get { return _turnSpeedDegrees; } }
     }
 
     /// <summary>
@@ -239,6 +311,9 @@ namespace Pawntom.Enemy.Core
         [SerializeField] private EnemyChaseSettings _chase = new EnemyChaseSettings();
         [SerializeField] private EnemyTraceSettings _trace = new EnemyTraceSettings();
         [SerializeField] private EnemyAttackSettings _attack = new EnemyAttackSettings();
+        [SerializeField] private EnemyLookAroundSettings _lookAround = new EnemyLookAroundSettings();
+
+        public EnemyLookAroundSettings LookAround { get { return _lookAround; } }
 
         public EnemyMovementSettings Movement { get { return _movement; } }
 

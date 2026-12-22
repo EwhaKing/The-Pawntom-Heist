@@ -110,6 +110,11 @@ namespace Pawntom.Enemy.Authoring
             }
 
             _brain.Tick(deltaTime);
+
+            if (_motor != null)
+            {
+                _motor.EaseIntoDestination();
+            }
         }
 
         private readonly EnemyStun _stun = new EnemyStun();
@@ -248,6 +253,8 @@ namespace Pawntom.Enemy.Authoring
                 FillOtherAgentPositions);
             
             motor.SpeedMultiplier = _pendingSpeedMultiplier;
+            motor.SlowDownSeconds = _settings.Movement.SlowDownSeconds;
+            motor.MaxReachHeight = _settings.Movement.ReachHeight;
 
             NavMeshWanderPointProvider wander =
                 new NavMeshWanderPointProvider(_settings.Investigate.WanderSampleDistance);
@@ -263,6 +270,10 @@ namespace Pawntom.Enemy.Authoring
 
             // 본부 등 출입 금지 구역. 구역이 하나도 없으면 판정은 늘 false 다.
             _brain.SetSafeZone(EnemySafeZone.Registry);
+
+            // 개체마다 다른 씨앗 — 같은 경로를 도는 개들이 똑같이 멈추고 똑같이 두리번거리지 않게 한다.
+            // 두뇌는 상태 권한 한 곳에서만 돌므로 씨앗을 맞출 필요가 없다.
+            _brain.SetRandom(new EnemyRandomSequence(Random.Range(1, int.MaxValue)));
         }
 
         /// <summary>단계 재시도처럼 외부에서 위치를 복원할 때 추격 기억과 경로도 새로 시작합니다.</summary>
@@ -281,6 +292,9 @@ namespace Pawntom.Enemy.Authoring
             transform.rotation = rotation;
             _stun.Clear();
             SetMotionHeld(false);
+
+            // 감속 도중이었다면 가속도가 낮아져 있다. 새 모터가 그 값을 정상값으로 알지 않게 되돌린다.
+            ApplyMovementSettings();
             BuildBrain();
             ApplyPatrolRoute();
         }

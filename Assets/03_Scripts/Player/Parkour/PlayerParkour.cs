@@ -810,13 +810,14 @@ public class PlayerParkour : NetworkBehaviour
         return found;
     }
 
-    /// <summary>나·다른 플레이어·적·굴러다니는 물체·철봉은 붙는 벽이 아니다.</summary>
+    /// <summary>나·다른 플레이어·적·굴러다니는 물체·철봉·환풍구 덕트는 붙는 벽이 아니다(덕트는 그릴로만 드나든다).</summary>
     private bool IsValidSurface(Collider collider, Rigidbody body)
     {
         if (collider.transform.IsChildOf(transform) ||
             collider.GetComponentInParent<PlayerController>() != null ||
             collider.GetComponentInParent<EnemyAgent>() != null ||
-            collider.GetComponentInParent<ParkourBar>() != null)
+            collider.GetComponentInParent<ParkourBar>() != null ||
+            collider.GetComponentInParent<VentDuct>() != null)
         {
             return false;
         }

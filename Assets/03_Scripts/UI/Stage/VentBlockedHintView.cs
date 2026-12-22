@@ -2,8 +2,8 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// 환풍구 막힘 안내. 카오스 삼색이 아닌 내 플레이어가 환풍구 앞에서 막히면 <see cref="VentPassage.BlockedMessage"/> 를 띄우고,
-/// 벗어나면 사라진다. <see cref="VentPassage"/> 의 로컬 정적 이벤트만 구독한다.
+/// 환풍구 막힘 안내. 카오스 삼색이 아닌 내 플레이어가 바닥 환풍구 앞에서 막히거나(<see cref="VentPassage"/>)
+/// 천장 그릴을 겨누면(<see cref="VentGrille"/>) 그쪽의 안내 문구를 띄우고, 벗어나면 사라진다. 로컬 정적 이벤트만 구독한다.
 /// </summary>
 [DisallowMultipleComponent]
 public sealed class VentBlockedHintView : MonoBehaviour
@@ -26,27 +26,40 @@ public sealed class VentBlockedHintView : MonoBehaviour
         RuntimeUIFactory.Stretch(_text.rectTransform);
 
         // 만들어진 시점에 이미 막혀 있으면 바로 보인다.
-        if (VentPassage.LocalBlockedPassage != null)
-        {
-            HandleBlocked(VentPassage.LocalBlockedPassage);
-        }
+        Refresh();
     }
 
     private void OnEnable()
     {
-        VentPassage.LocalPlayerBlocked += HandleBlocked;
-        VentPassage.LocalPlayerBlockCleared += HandleCleared;
+        VentPassage.LocalPlayerBlocked += HandlePassageChanged;
+        VentPassage.LocalPlayerBlockCleared += HandlePassageChanged;
+        VentGrille.LocalBlockedChanged += Refresh;
     }
 
     private void OnDisable()
     {
-        VentPassage.LocalPlayerBlocked -= HandleBlocked;
-        VentPassage.LocalPlayerBlockCleared -= HandleCleared;
+        VentPassage.LocalPlayerBlocked -= HandlePassageChanged;
+        VentPassage.LocalPlayerBlockCleared -= HandlePassageChanged;
+        VentGrille.LocalBlockedChanged -= Refresh;
     }
 
-    private void HandleBlocked(VentPassage passage)
+    private void HandlePassageChanged(VentPassage passage)
     {
-        string message = passage.BlockedMessage;
+        Refresh();
+    }
+
+    // 이벤트가 온 쪽이 아니라 지금 막혀 있는 쪽을 본다(한 환풍구의 해제가 다른 환풍구의 안내를 지우지 않게).
+    private void Refresh()
+    {
+        string message = VentGrille.LocalBlocked != null ? VentGrille.LocalBlocked.BlockedMessage
+            : VentPassage.LocalBlockedPassage != null ? VentPassage.LocalBlockedPassage.BlockedMessage
+            : null;
+
+        if (string.IsNullOrEmpty(message))
+        {
+            _targetAlpha = 0f; // 글자는 흐려지는 동안 남겨 둔다
+            return;
+        }
 
         if (message != _lastMessage)
         {
@@ -54,16 +67,7 @@ public sealed class VentBlockedHintView : MonoBehaviour
             _text.text = message;
         }
 
-        _targetAlpha = string.IsNullOrEmpty(message) ? 0f : 1f;
-    }
-
-    private void HandleCleared(VentPassage passage)
-    {
-        // 다른 환풍구에 막혀 있는 중이면 유지한다(한 통로의 해제가 다른 통로의 안내를 지우지 않게).
-        if (VentPassage.LocalBlockedPassage == null)
-        {
-            _targetAlpha = 0f;
-        }
+        _targetAlpha = 1f;
     }
 
     private void Update()

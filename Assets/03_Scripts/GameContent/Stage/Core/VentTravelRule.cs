@@ -1,0 +1,292 @@
+using System;
+
+namespace Pawntom.Stage
+{
+    /// <summary>천장 덕트 이동 단계. PlayerController 가 [Networked] 로 들고 있어 재시뮬레이션·늦은 참가자도 같은 값을 본다.</summary>
+    public enum VentPhase
+    {
+        /// <summary>덕트와 무관(평소 이동).</summary>
+        None = 0,
+
+        /// <summary>그릴로 끌려 올라가는 중.</summary>
+        Climbing = 1,
+
+        /// <summary>덕트 안. 평소처럼 걷되 점프·파쿠르는 막는다.</summary>
+        InDuct = 2,
+
+        /// <summary>그릴 아래 바닥으로 내려가는 중.</summary>
+        Dropping = 3,
+    }
+
+    /// <summary>그릴로 할 수 있는 일.</summary>
+    public enum VentUse
+    {
+        None = 0,
+        Enter = 1,
+        Exit = 2,
+    }
+
+    /// <summary>환풍구 사용 판정 결과.</summary>
+    public enum VentDecision
+    {
+        /// <summary>환풍구 입력이 아니다(누른 순간이 아니거나 대상이 없음).</summary>
+        None = 0,
+        Enter = 1,
+        Exit = 2,
+
+        /// <summary>탈 수 없는 캐릭터.</summary>
+        DeniedCat = 3,
+
+        /// <summary>사망·이동 중·파쿠르 중·다른 상호작용 직후라 지금은 안 된다.</summary>
+        Busy = 4,
+    }
+
+    /// <summary>한 틱의 사실. 클라이언트가 보낸 값이 아니라 그 피어의 시뮬레이션 상태로 채운다.</summary>
+    public struct VentUseRequest
+    {
+        /// <summary>이번 틱에 상호작용 키가 새로 눌렸다(누르고 있는 것은 아니다).</summary>
+        public bool Pressed;
+
+        public VentUse Target;
+
+        /// <summary><see cref="VentAccessRule"/> 이 이 캐릭터를 허용한다.</summary>
+        public bool CatAllowed;
+
+        public bool Dead;
+        public bool Parkouring;
+
+        /// <summary>같은 누름이 방금 다른 상호작용(아이템 줍기)에 쓰였다.</summary>
+        public bool Locked;
+
+        public VentPhase Phase;
+    }
+
+    /// <summary>
+    /// 천장 덕트 이동 규칙(엔진 비의존): 누름 판정, 그릴 선택 기준, 이동 경로, 도착 자리 후보.
+    /// 안내 표시(PlayerInteraction)와 틱 판정(PlayerController)이 같은 함수를 쓴다.
+    /// </summary>
+    public static class VentTravelRule
+    {
+        /// <summary>그릴 아래 서는 점에서 이 수평 거리(m) 안이어야 탄다.</summary>
+        public const float EnterRadius = 1.8f;
+
+        /// <summary>서는 점과 발 높이 차이 허용(m). 다른 층·높은 상자 위에서는 타지 못한다.</summary>
+        public const float EnterHeightTolerance = 1f;
+
+        /// <summary>
+        /// 이만큼(도) 위를 올려다봐야 탄다. 앞의 아이템·문을 볼 때 그릴이 끼어들지 않게 하는 기준이다.
+        /// </summary>
+        public const float EnterMinElevation = 30f;
+
+        /// <summary>
+        /// 시선과 그릴 방향 사이 허용각(도). 시점은 위로 60도까지만 올라가므로(player.prefab minPitch -60)
+        /// 바로 아래(90도)에서도 겨눌 수 있으려면 30도보다 커야 한다.
+        /// </summary>
+        public const float EnterMaxAngle = 35f;
+
+        /// <summary>덕트 안쪽 점에서 이 수평 거리(m) 안이면 내려간다. 덕트 옆 벽 밖(1.2m 이상)에서는 닿지 않는 값이다.</summary>
+        public const float ExitRadius = 1f;
+
+        public const float ExitHeightTolerance = 0.8f;
+
+        /// <summary>덕트 바닥에서 이만큼(m) 벗어나면 덕트를 떠난 것으로 본다(텔레포트 등).</summary>
+        public const float LeftDuctHeight = 1f;
+
+        /// <summary>느슨한 판정에 더하는 여유(m, 도).</summary>
+        public const float LooseMeters = 0.15f;
+        public const float LooseDegrees = 4f;
+
+        private const double RadToDeg = 180.0 / Math.PI;
+
+        // ───────── 판정 ─────────
+
+        /// <summary>키를 누르고 있는 동안에는 처음 한 틱만 참이다.</summary>
+        public static bool IsPressEdge(bool isDown, bool wasDown)
+        {
+            return isDown && !wasDown;
+        }
+
+        public static bool IsRiding(VentPhase phase)
+        {
+            return phase == VentPhase.Climbing || phase == VentPhase.Dropping;
+        }
+
+        public static VentDecision Decide(in VentUseRequest request)
+        {
+            if (!request.Pressed || request.Target == VentUse.None)
+            {
+                return VentDecision.None;
+            }
+
+            if (request.Dead || request.Parkouring || request.Locked || IsRiding(request.Phase))
+            {
+                return VentDecision.Busy;
+            }
+
+            // 내려가는 쪽은 캐릭터를 따지지 않는다: 어떤 이유로든 덕트 안에 있는 플레이어가 갇히지 않게.
+            if (request.Target == VentUse.Exit)
+            {
+                return VentDecision.Exit;
+            }
+
+            return request.CatAllowed ? VentDecision.Enter : VentDecision.DeniedCat;
+        }
+
+        public static VentPhase PhaseAfterArrival(VentPhase phase)
+        {
+            return phase == VentPhase.Climbing ? VentPhase.InDuct : VentPhase.None;
+        }
+
+        public static bool HasLeftDuct(float feetY, float ductY)
+        {
+            return Math.Abs(feetY - ductY) > LeftDuctHeight;
+        }
+
+        // ───────── 대상 선택 ─────────
+
+        /// <summary>아래에서 이 그릴을 겨누고 있는가. 점수는 시선과의 각도(작을수록 좋다).</summary>
+        /// <param name="look">시선 방향(단위 벡터).</param>
+        /// <param name="loose">
+        /// true 면 조금 넓게 본다. 화면 쪽이 "곧 환풍구가 될 수 있는 누름"을 다른 상호작용에 쓰지 않으려고 묻는다.
+        /// </param>
+        public static bool TryScoreEnter(StageVector feet, StageVector eye, StageVector look, StageVector floorPoint,
+            StageVector grille, bool loose, out float score)
+        {
+            score = float.MaxValue;
+            float meters = loose ? LooseMeters : 0f;
+            float degrees = loose ? LooseDegrees : 0f;
+
+            if (Math.Abs(feet.Y - floorPoint.Y) > EnterHeightTolerance + meters ||
+                HorizontalDistance(feet, floorPoint) > EnterRadius + meters ||
+                Elevation(look) < EnterMinElevation - degrees)
+            {
+                return false;
+            }
+
+            float angle = Angle(look, new StageVector(grille.X - eye.X, grille.Y - eye.Y, grille.Z - eye.Z));
+
+            if (angle > EnterMaxAngle + degrees)
+            {
+                return false;
+            }
+
+            score = angle;
+            return true;
+        }
+
+        /// <summary>덕트 안에서 이 그릴 위에 서 있는가. 점수는 수평 거리(작을수록 좋다). 시선은 보지 않는다.</summary>
+        public static bool TryScoreExit(StageVector feet, StageVector ductPoint, bool loose, out float score)
+        {
+            score = float.MaxValue;
+            float meters = loose ? LooseMeters : 0f;
+            float distance = HorizontalDistance(feet, ductPoint);
+
+            if (distance > ExitRadius + meters || Math.Abs(feet.Y - ductPoint.Y) > ExitHeightTolerance + meters)
+            {
+                return false;
+            }
+
+            score = distance;
+            return true;
+        }
+
+        // ───────── 이동 경로 ─────────
+
+        // 구간 비율: 그릴 축으로 모이기 → 오르내리기 → 도착 자리로 벗어나기. 조금씩 겹쳐 끊겨 보이지 않게 한다.
+        private const float GatherEnd = 0.3f;
+        private const float VerticalStart = 0.2f;
+        private const float VerticalEnd = 0.8f;
+        private const float SpreadStart = 0.7f;
+
+        /// <summary>진행도 0~1. 시간이 0 이하로 설정돼 있으면 바로 끝난다.</summary>
+        public static float Progress(float elapsed, float duration)
+        {
+            return duration <= 0f ? 1f : Clamp01(elapsed / duration);
+        }
+
+        /// <summary>
+        /// 진행도 <paramref name="t"/> 의 위치. 그릴 축(<paramref name="axis"/> 의 X·Z)을 지나는 동안에만 높이가 크게 바뀌어
+        /// 덕트 옆 벽을 뚫고 지나가지 않는다.
+        /// </summary>
+        public static StageVector Evaluate(StageVector from, StageVector axis, StageVector to, float t)
+        {
+            t = Clamp01(t);
+            float gather = Smooth(t / GatherEnd);
+            float vertical = Smooth((t - VerticalStart) / (VerticalEnd - VerticalStart));
+            float spread = Smooth((t - SpreadStart) / (1f - SpreadStart));
+
+            float x = Lerp(Lerp(from.X, axis.X, gather), to.X, spread);
+            float z = Lerp(Lerp(from.Z, axis.Z, gather), to.Z, spread);
+            return new StageVector(x, Lerp(from.Y, to.Y, vertical), z);
+        }
+
+        // ───────── 도착 자리 ─────────
+
+        private const float InnerRing = 1f;
+        private const float OuterRing = 1.7f;
+        private const int RingSize = 8;
+
+        // 덕트는 길쭉하므로 앞뒤(그릴의 앞 방향)를 먼저 본다.
+        private static readonly int[] RingAngles = { 0, 180, 90, 270, 45, 315, 135, 225 };
+
+        /// <summary>도착 자리 후보 수. 0 번이 원래 자리, 그다음이 가까운 고리, 먼 고리.</summary>
+        public const int LandingCandidateCount = 1 + RingSize * 2;
+
+        /// <summary>후보 자리의 수평 어긋남(그릴 기준: X = 오른쪽, Z = 앞).</summary>
+        public static StageVector LandingOffset(int index)
+        {
+            if (index <= 0 || index >= LandingCandidateCount)
+            {
+                return default;
+            }
+
+            int ringIndex = (index - 1) % RingSize;
+            float radius = index <= RingSize ? InnerRing : OuterRing;
+            double radians = RingAngles[ringIndex] / RadToDeg;
+            return new StageVector((float)Math.Sin(radians) * radius, 0f, (float)Math.Cos(radians) * radius);
+        }
+
+        // ───────── 도우미 ─────────
+
+        private static float HorizontalDistance(StageVector a, StageVector b)
+        {
+            float dx = a.X - b.X;
+            float dz = a.Z - b.Z;
+            return (float)Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        private static float Elevation(StageVector look)
+        {
+            return (float)(Math.Asin(Math.Max(-1.0, Math.Min(1.0, look.Y))) * RadToDeg);
+        }
+
+        private static float Angle(StageVector a, StageVector b)
+        {
+            double lengths = Math.Sqrt((double)(a.X * a.X + a.Y * a.Y + a.Z * a.Z) * (b.X * b.X + b.Y * b.Y + b.Z * b.Z));
+
+            if (lengths < 1e-6)
+            {
+                return 180f;
+            }
+
+            double cos = (a.X * b.X + a.Y * b.Y + a.Z * b.Z) / lengths;
+            return (float)(Math.Acos(Math.Max(-1.0, Math.Min(1.0, cos))) * RadToDeg);
+        }
+
+        private static float Clamp01(float value)
+        {
+            return value <= 0f ? 0f : value >= 1f ? 1f : value;
+        }
+
+        private static float Smooth(float value)
+        {
+            float t = Clamp01(value);
+            return t * t * (3f - 2f * t);
+        }
+
+        private static float Lerp(float a, float b, float t)
+        {
+            return a + (b - a) * t;
+        }
+    }
+}
