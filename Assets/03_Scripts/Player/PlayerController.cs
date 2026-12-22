@@ -210,6 +210,7 @@ public class PlayerController : NetworkBehaviour
 
         // 덕트를 오르내리는 중이면 이번 틱 이동을 환풍구가 맡는다. 입력이 한 틱 빠져도 멈추지 않게 입력보다 먼저 진행한다.
         bool ventRiding = TickVentRide();
+        _ventTraveler.SetEnemyBodiesIgnored(VentState == VentPhase.InDuct);
 
         if (VentState == VentPhase.None)
         {
@@ -300,7 +301,7 @@ public class PlayerController : NetworkBehaviour
     private void TryApplyEnemyContactDamage(Collider other)
     {
         if (Object == null || !Object.IsValid || !Object.HasStateAuthority ||
-            _playerData.IsDead || !ContactDamageCooldown.ExpiredOrNotRunning(Runner))
+            _playerData.IsDead || IsInsideVent || !ContactDamageCooldown.ExpiredOrNotRunning(Runner))
         {
             return;
         }
@@ -359,6 +360,12 @@ public class PlayerController : NetworkBehaviour
     public bool IsVentRiding
     {
         get { return Object != null && Object.IsValid && VentTravelRule.IsRiding(VentState); }
+    }
+
+    /// <summary>덕트를 오르내리거나 덕트 안에 있다(<see cref="VentTravelRule.IsInsideVent"/>).</summary>
+    public bool IsInsideVent
+    {
+        get { return Object != null && Object.IsValid && VentTravelRule.IsInsideVent(VentState); }
     }
 
     /// <summary>
@@ -434,7 +441,7 @@ public class PlayerController : NetworkBehaviour
 
         bool entering = decision == VentDecision.Enter;
 
-        if (!_ventTraveler.TryFindLanding(entering ? grille.DuctPoint : grille.FloorPoint, grille.Yaw, out Vector3 landing))
+        if (!_ventTraveler.TryFindLanding(entering ? grille.DuctPoint : grille.FloorPoint, grille.Yaw, entering, out Vector3 landing))
         {
             if (Runner.IsForward && Object.HasInputAuthority)
             {
@@ -480,7 +487,7 @@ public class PlayerController : NetworkBehaviour
 
         if (progress >= 1f)
         {
-            VentTo = _ventTraveler.ResolveArrival(VentTo, VentYaw);
+            VentTo = _ventTraveler.ResolveArrival(VentTo, VentYaw, VentState == VentPhase.Climbing);
             _ventTraveler.SetPosition(VentTo);
             VentState = VentTravelRule.PhaseAfterArrival(VentState);
             _controller.Velocity = Vector3.zero;
@@ -510,6 +517,7 @@ public class PlayerController : NetworkBehaviour
     private void ClearVentState()
     {
         VentState = VentPhase.None;
+        _ventTraveler.SetEnemyBodiesIgnored(false);
         VentElapsed = 0f;
         VentLockTimer = TickTimer.None;
         VentInteractHeld = true; // 키를 누른 채 되살아나도 한 번 떼기 전까지는 누름으로 세지 않는다

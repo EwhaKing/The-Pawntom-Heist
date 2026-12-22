@@ -111,6 +111,16 @@ namespace Pawntom.Stage
             return phase == VentPhase.Climbing || phase == VentPhase.Dropping;
         }
 
+        /// <summary>
+        /// 덕트를 오르내리거나 덕트 안에 있다. 이 동안에는 바닥의 적이 물지 못하고 아이템도 버릴 수 없다.
+        /// 키 큰 적(브루투스)은 몸이 덕트 높이까지 올라오므로 거리·충돌만으로는 덕트 바닥 너머의 대상을 가려내지 못한다.
+        /// 덕트에 버린 열쇠는 카오스 삼색만 되찾을 수 있어, 그 플레이어가 죽으면 금고를 열 수 없게 된다.
+        /// </summary>
+        public static bool IsInsideVent(VentPhase phase)
+        {
+            return phase != VentPhase.None;
+        }
+
         public static VentDecision Decide(in VentUseRequest request)
         {
             if (!request.Pressed || request.Target == VentUse.None)

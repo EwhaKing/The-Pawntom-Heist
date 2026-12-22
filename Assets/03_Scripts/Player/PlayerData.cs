@@ -38,6 +38,7 @@ public class PlayerData : NetworkBehaviour
     private bool _animationFinished;
     private TickTimer _respawnProtection;
     private InventoryManager _inventory;
+    private PlayerController _playerController;
     private const float DefaultMaxHealth = 100f;
     private const float DefaultMaxStamina = 100f;
     private const float DefaultStaminaRegenRate = 20f;
@@ -93,6 +94,7 @@ public class PlayerData : NetworkBehaviour
     {
         if (!ActivePlayers.Contains(this)) ActivePlayers.Add(this);
         _inventory = GetComponent<InventoryManager>();
+        _playerController = GetComponent<PlayerController>();
         _animationFinished = false;
         _deathNotified = false;
         _respawnProtection = TickTimer.None;
@@ -240,7 +242,9 @@ public class PlayerData : NetworkBehaviour
 
         // 대사·연출로 월드가 멈춰 있는 동안은 접촉 피해 시간도 흐르지 않는다.
         // 스테이지 결과가 정해진 뒤에는 적이 계속 움직여도 물지 않는다(RuleManager.IsStageResultLocked).
-        if (Object.HasStateAuthority && !IsDead && !GameWorldPause.IsPaused && !RuleManager.IsStageResultLocked)
+        // 천장 덕트 안에서는 바닥의 적에게 물리지 않는다(VentTravelRule.IsInsideVent).
+        if (Object.HasStateAuthority && !IsDead && !GameWorldPause.IsPaused && !RuleManager.IsStageResultLocked &&
+            (_playerController == null || !_playerController.IsInsideVent))
         {
             TickEnemyContactDamage();
         }

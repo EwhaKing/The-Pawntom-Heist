@@ -1,10 +1,11 @@
+using System.Collections.Generic;
 using Pawntom.Enemy.Authoring;
 using Pawntom.Stage;
 using UnityEngine;
 
 /// <summary>
 /// 덕트 출입의 물리 쪽 도우미: 시야 가림, 비어 있는 도착 자리, 몸 옮기기. <see cref="PlayerController"/> 가 하나씩 갖는다.
-/// 상태를 갖지 않는다(진행 상태는 PlayerController 의 [Networked] 값). 버퍼를 재사용해 GC 할당이 없다.
+/// 진행 상태는 PlayerController 의 [Networked] 값이고, 여기에는 이 피어의 충돌 무시 여부만 둔다. 버퍼를 재사용해 GC 할당이 없다.
 /// </summary>
 public sealed class VentTraveler
 {
@@ -17,6 +18,8 @@ public sealed class VentTraveler
     private readonly CharacterController _controller;
     private readonly RaycastHit[] _hits = new RaycastHit[16];
     private readonly Collider[] _overlaps = new Collider[16];
+    private readonly Dictionary<EnemyAgent, Collider[]> _enemyBodies = new Dictionary<EnemyAgent, Collider[]>(8);
+    private bool _enemyBodiesIgnored;
 
     public VentTraveler(Transform body, CharacterController controller)
     {
@@ -45,6 +48,46 @@ public sealed class VentTraveler
         get { return HalfHeight - CenterHeight + _controller.skinWidth; }
     }
 
+    /// <summary>
+    /// 덕트 안에서 바닥의 적 몸에 막히지 않게 한다. 키 큰 적(브루투스)의 충돌체는 덕트 높이까지 올라온다.
+    /// 덕트 안에 있는 동안 매 틱 다시 걸고(늦게 스폰된 적 포함), 나오면 한 번 되돌린다.
+    /// 컨트롤러를 껐다 켜는 것만으로는 무시 설정이 풀리지 않는다. 적마다 충돌체는 한 번만 찾는다.
+    /// </summary>
+    public void SetEnemyBodiesIgnored(bool ignored)
+    {
+        if (!ignored && !_enemyBodiesIgnored)
+        {
+            return;
+        }
+
+        _enemyBodiesIgnored = ignored;
+        IReadOnlyList<EnemyAgent> enemies = EnemyAgent.Active;
+
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            EnemyAgent enemy = enemies[i];
+
+            if (enemy == null)
+            {
+                continue;
+            }
+
+            if (!_enemyBodies.TryGetValue(enemy, out Collider[] bodies))
+            {
+                bodies = enemy.GetComponentsInChildren<Collider>(true);
+                _enemyBodies.Add(enemy, bodies);
+            }
+
+            for (int k = 0; k < bodies.Length; k++)
+            {
+                if (bodies[k] != null && bodies[k].enabled && bodies[k].gameObject.activeInHierarchy)
+                {
+                    Physics.IgnoreCollision(_controller, bodies[k], ignored);
+                }
+            }
+        }
+    }
+
     /// <summary>눈에서 그릴까지 벽·문이 가리지 않는가. 그릴이 달린 덕트 자신과 사람·적은 가림이 아니다.</summary>
     public bool HasClearView(Vector3 eye, VentGrille grille)
     {
@@ -59,8 +102,9 @@ public sealed class VentTraveler
     /// </summary>
     /// <param name="floorPoint">바닥 표면의 점.</param>
     /// <param name="yaw">그릴의 수평 회전각(도).</param>
+    /// <param name="inDuct">덕트 안의 자리다. 덕트를 관통한 바닥의 적은 자리를 막은 것으로 보지 않는다.</param>
     /// <param name="pivot">찾은 자리의 플레이어 피벗 위치.</param>
-    public bool TryFindLanding(Vector3 floorPoint, float yaw, out Vector3 pivot)
+    public bool TryFindLanding(Vector3 floorPoint, float yaw, bool inDuct, out Vector3 pivot)
     {
         Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
         Vector3 bodyOffset = Vector3.up * (PivotAboveFloor + CenterHeight);
@@ -85,7 +129,7 @@ public sealed class VentTraveler
 
             Vector3 candidate = new Vector3(center.x, floorY + PivotAboveFloor, center.z);
 
-            if (!IsOccupied(candidate))
+            if (!IsOccupied(candidate, inDuct))
             {
                 pivot = candidate;
                 return true;
@@ -97,9 +141,10 @@ public sealed class VentTraveler
     }
 
     /// <summary>이동하는 사이 도착 자리에 누가 들어섰으면 둘레의 빈 자리로 바꾼다. 빈 자리가 없으면 원래 자리.</summary>
-    public Vector3 ResolveArrival(Vector3 pivot, float yaw)
+    public Vector3 ResolveArrival(Vector3 pivot, float yaw, bool inDuct)
     {
-        return IsOccupied(pivot) && TryFindLanding(pivot + Vector3.down * PivotAboveFloor, yaw, out Vector3 free)
+        return IsOccupied(pivot, inDuct) &&
+               TryFindLanding(pivot + Vector3.down * PivotAboveFloor, yaw, inDuct, out Vector3 free)
             ? free
             : pivot;
     }
@@ -112,7 +157,7 @@ public sealed class VentTraveler
         _controller.enabled = true;
     }
 
-    private bool IsOccupied(Vector3 pivot)
+    private bool IsOccupied(Vector3 pivot, bool ignoreEnemies)
     {
         Vector3 center = pivot + Vector3.up * CenterHeight;
         Vector3 offset = Vector3.up * Mathf.Max(0f, HalfHeight - Radius);
@@ -121,7 +166,8 @@ public sealed class VentTraveler
 
         for (int i = 0; i < count; i++)
         {
-            if (!_overlaps[i].transform.IsChildOf(_body))
+            if (!_overlaps[i].transform.IsChildOf(_body) &&
+                !(ignoreEnemies && _overlaps[i].GetComponentInParent<EnemyAgent>() != null))
             {
                 return true;
             }

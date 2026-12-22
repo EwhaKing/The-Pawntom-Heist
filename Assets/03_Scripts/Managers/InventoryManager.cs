@@ -20,6 +20,10 @@ public class InventoryManager : NetworkBehaviour
 {
     private PlayerData _playerData;
     private bool IsOwnerDead => _playerData != null && _playerData.IsDead;
+    private PlayerController _playerController;
+
+    /// <summary>천장 덕트 안이라 버릴 수 없다. 덕트에 남은 열쇠는 카오스 삼색만 되찾을 수 있다.</summary>
+    private bool IsOwnerInsideVent => _playerController != null && _playerController.IsInsideVent;
 
     public const int MaxSlotCount = 4;
     // 비어있는 슬롯은 0으로 처리
@@ -52,6 +56,7 @@ public class InventoryManager : NetworkBehaviour
     public override void Spawned()
     {
         _playerData = GetComponent<PlayerData>();
+        _playerController = GetComponent<PlayerController>();
         if(!AllInventories.Contains(this))
             AllInventories.Add(this);
 
@@ -137,7 +142,7 @@ public class InventoryManager : NetworkBehaviour
     {
         int slot = SelectedSlotIndex;
 
-        if (slot < 0 || slot >= MaxSlotCount || Slots[slot] == EmptySlot)
+        if (slot < 0 || slot >= MaxSlotCount || Slots[slot] == EmptySlot || IsOwnerInsideVent)
         {
             return;
         }
@@ -204,7 +209,8 @@ public class InventoryManager : NetworkBehaviour
         rotation = Quaternion.identity;
         ItemData data = ItemDatabase.Instance != null ? ItemDatabase.Instance.GetItemData(itemId) : null;
 
-        if (data == null || !data.canDrop || data.modelPrefab == null || data.modelPrefab.GetComponent<NetworkObject>() == null)
+        if (IsOwnerInsideVent || data == null || !data.canDrop || data.modelPrefab == null ||
+            data.modelPrefab.GetComponent<NetworkObject>() == null)
         {
             return false;
         }

@@ -237,7 +237,8 @@ namespace Pawntom.EnemyBridge
             {
                 Transform target = targets[i];
 
-                if (target == null)
+                // 감지되지 않는 자리(천장 덕트 등)의 대상에게는 무는 시늉을 하지 않는다.
+                if (target == null || EnemyBlindZone.IsHidden(target.position))
                 {
                     continue;
                 }

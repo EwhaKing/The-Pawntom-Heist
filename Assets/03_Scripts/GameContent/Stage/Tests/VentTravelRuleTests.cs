@@ -250,6 +250,23 @@ namespace Pawntom.Stage.Tests
             Assert.IsTrue(StageVector.SqrDistance(point, new StageVector(0f, 1.5f, 0f)) < Tolerance);
         }
 
+        // ───────── 덕트 안 보호 ─────────
+
+        [TestCase(VentPhase.None, false)]
+        [TestCase(VentPhase.Climbing, true)]
+        [TestCase(VentPhase.InDuct, true)]
+        [TestCase(VentPhase.Dropping, true)]
+        public void IsInsideVent_FromGrabToLanding(VentPhase phase, bool expected)
+        {
+            Assert.AreEqual(expected, VentTravelRule.IsInsideVent(phase));
+        }
+
+        [Test]
+        public void IsInsideVent_AfterDropping_EndsProtection()
+        {
+            Assert.IsFalse(VentTravelRule.IsInsideVent(VentTravelRule.PhaseAfterArrival(VentPhase.Dropping)));
+        }
+
         // ───────── 도착 자리 ─────────
 
         [Test]
