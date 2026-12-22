@@ -27,85 +27,89 @@ MonoBehaviour:
     position: {x: -25, y: 0, z: -90}
     yaw: 0
   _itemSpots:
+  - id: Item_21
+    position: {x: 40.5, y: 0.85, z: 9.5}
+    allowedItemIds: 0200000003000000
+    spawnChance: 1
   - id: item_01
-    position: {x: -61.884, y: 0, z: 20.623}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -61.884003, y: 0.85, z: 20.623}
+    allowedItemIds: 02000000030000000400000006000000
     spawnChance: 0.6
   - id: item_02
-    position: {x: -35.934, y: 0, z: 24.3}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -35.934, y: 0.85, z: 23.8}
+    allowedItemIds: 0300000006000000
     spawnChance: 0.6
   - id: item_03
-    position: {x: -30.744, y: 0, z: 0.401}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -30.744003, y: 0.7, z: 0.40100098}
+    allowedItemIds: 05000000
     spawnChance: 0.6
   - id: item_04
-    position: {x: -56.694, y: 0, z: 4.997}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -56.694, y: 0.7, z: 4.9970016}
+    allowedItemIds: 05000000
     spawnChance: 0.6
   - id: item_05
-    position: {x: -2.717, y: 0, z: 24.3}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -2.716999, y: 0.85, z: 24.3}
+    allowedItemIds: 02000000030000000400000006000000
     spawnChance: 0.6
   - id: item_06
-    position: {x: 31.538, y: 0, z: 26.139}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: 31.538, y: 1.27, z: 26.889}
+    allowedItemIds: 020000000400000006000000
     spawnChance: 0.6
   - id: item_07
-    position: {x: 31.538, y: 0, z: 5.916}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: 32.288002, y: 1.27, z: 6.4160004}
+    allowedItemIds: 020000000400000006000000
     spawnChance: 0.6
   - id: item_08
-    position: {x: 52.298, y: 0, z: 0.401}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: 52.298, y: 0.85, z: 0.40100098}
+    allowedItemIds: 02000000030000000400000006000000
     spawnChance: 0.6
   - id: item_09
-    position: {x: -53.58, y: 0, z: -29.013}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -53.58, y: 0.85, z: -27.513}
+    allowedItemIds: 0300000006000000
     spawnChance: 0.6
   - id: item_10
-    position: {x: -30.744, y: 0, z: -25.336}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -30.744003, y: 0.7, z: -25.335999}
+    allowedItemIds: 05000000
     spawnChance: 0.6
   - id: item_11
-    position: {x: 15.967, y: 0, z: -22.579}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: 15.966999, y: 0.85, z: -22.578999}
+    allowedItemIds: 02000000030000000400000006000000
     spawnChance: 0.6
   - id: item_12
-    position: {x: 42.201, y: 0, z: -27.175}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: 38.701, y: 1.27, z: -27.175003}
+    allowedItemIds: 020000000400000006000000
     spawnChance: 0.6
   - id: item_13
-    position: {x: -13.72, y: 0, z: -43.761}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -13.720001, y: 1.27, z: -45.011}
+    allowedItemIds: 020000000400000006000000
     spawnChance: 0.6
   - id: item_14
-    position: {x: -60.431, y: 0, z: -74.745}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -60.431, y: 1.27, z: -74.745}
+    allowedItemIds: 020000000400000006000000
     spawnChance: 0.6
   - id: item_15
-    position: {x: -44.861, y: 0, z: -52.024}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -46.861, y: 1.27, z: -53.024002}
+    allowedItemIds: 020000000400000006000000
     spawnChance: 0.6
   - id: item_16
-    position: {x: -34.48, y: 0, z: -62.352}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -33.480003, y: 0.85, z: -62.351997}
+    allowedItemIds: 0300000006000000
     spawnChance: 0.6
   - id: item_17
-    position: {x: -44.861, y: 0, z: -77.844}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -44.861, y: 0.85, z: -77.844}
+    allowedItemIds: 02000000030000000400000006000000
     spawnChance: 0.6
   - id: item_18
-    position: {x: -3.34, y: 0, z: -60.286}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: -3.3399963, y: 1.27, z: -60.286003}
+    allowedItemIds: 020000000400000006000000
     spawnChance: 0.6
   - id: item_19
-    position: {x: 17.421, y: 0, z: -82.201}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: 9.921001, y: 1.27, z: -69.201}
+    allowedItemIds: 020000000400000006000000
     spawnChance: 0.6
   - id: item_20
-    position: {x: 38.205, y: 0, z: -70.648}
-    allowedItemIds: 02000000030000000400000005000000
+    position: {x: 35, y: 0.85, z: -49.300003}
+    allowedItemIds: 0300000006000000
     spawnChance: 0.6
   _keySpots:
   - id: key_01
@@ -438,7 +442,15 @@ MonoBehaviour:
     yaw: 0
     security: 0
     initialState: 1
-  _vents: []
+  _vents:
+  - id: Vent_01
+    position: {x: 38, y: 2.95, z: 4}
+  - id: Vent_02
+    position: {x: -23.425003, y: 2.95, z: -50.074997}
+  - id: Vent_03
+    position: {x: -38, y: 2.95, z: 12.75}
+  - id: Vent_04
+    position: {x: -44, y: 2.95, z: -57}
   _powerPanels:
   - id: node_southhall
     position: {x: 7.04, y: 0, z: -81.45}
