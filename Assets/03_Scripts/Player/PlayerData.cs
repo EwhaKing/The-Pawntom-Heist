@@ -285,7 +285,7 @@ public class PlayerData : NetworkBehaviour
 
             Pawntom.Enemy.Core.EnemyAttackSettings attack = enemy.Settings.Attack;
             _attackers.Add(new Pawntom.Enemy.Core.EnemyAttacker(
-                enemy.transform.position, attack.Range, attack.Damage, attack.CooldownSeconds));
+                enemy.transform.position, attack.Range, attack.Damage, attack.CooldownSeconds, enemy.BodyBelowPivot));
             _attackerAgents.Add(enemy);
         }
 

@@ -13,18 +13,30 @@ public sealed class VentTraveler
     private const float MinFloorNormalY = 0.7f;
     private const float OccupancyRadius = 0.9f;  // 벽에 살짝 닿는 것은 막힘으로 보지 않는다
     private const float MinDistance = 0.01f;
+    private const float CrawlHeight = 0.85f;     // 기는 몸의 충돌체 높이(m). 덕트 안쪽 높이는 1.05m
 
     private readonly Transform _body;
     private readonly CharacterController _controller;
     private readonly RaycastHit[] _hits = new RaycastHit[16];
     private readonly Collider[] _overlaps = new Collider[16];
     private readonly Dictionary<EnemyAgent, Collider[]> _enemyBodies = new Dictionary<EnemyAgent, Collider[]>(8);
+    private readonly float _standingHeight;
+    private readonly Vector3 _standingCenter;
+    private readonly float _crawlHeight;
+    private readonly Vector3 _crawlCenter;
     private bool _enemyBodiesIgnored;
+    private bool _crawling;
 
     public VentTraveler(Transform body, CharacterController controller)
     {
         _body = body;
         _controller = controller;
+
+        // 발 위치(충돌체 아래 끝)는 그대로 두고 키만 줄인다. 캡슐은 지름보다 낮아질 수 없다.
+        _standingHeight = controller.height;
+        _standingCenter = controller.center;
+        _crawlHeight = Mathf.Clamp(CrawlHeight / Mathf.Max(0.0001f, body.lossyScale.y), controller.radius * 2f, _standingHeight);
+        _crawlCenter = _standingCenter + Vector3.down * ((_standingHeight - _crawlHeight) * 0.5f);
     }
 
     private float Radius
@@ -32,24 +44,41 @@ public sealed class VentTraveler
         get { return _controller.radius * _body.lossyScale.x; }
     }
 
-    private float HalfHeight
+    private float HalfHeight(bool crawling)
     {
-        get { return _controller.height * _body.lossyScale.y * 0.5f; }
+        return (crawling ? _crawlHeight : _standingHeight) * _body.lossyScale.y * 0.5f;
     }
 
-    private float CenterHeight
+    private float CenterHeight(bool crawling)
     {
-        get { return _controller.center.y * _body.lossyScale.y; }
-    }
-
-    /// <summary>바닥 표면에서 피벗까지의 높이. CharacterController 는 바닥에서 skinWidth 만큼 떠서 선다.</summary>
-    private float PivotAboveFloor
-    {
-        get { return HalfHeight - CenterHeight + _controller.skinWidth; }
+        return (crawling ? _crawlCenter.y : _standingCenter.y) * _body.lossyScale.y;
     }
 
     /// <summary>
-    /// 덕트 안에서 바닥의 적 몸에 막히지 않게 한다. 키 큰 적(브루투스)의 충돌체는 덕트 높이까지 올라온다.
+    /// 바닥 표면에서 피벗까지의 높이. CharacterController 는 바닥에서 skinWidth 만큼 떠서 선다. 자세와 상관없이 같다.
+    /// </summary>
+    public float PivotAboveFloor
+    {
+        get { return HalfHeight(false) - CenterHeight(false) + _controller.skinWidth; }
+    }
+
+    /// <summary>
+    /// 충돌체를 기는 키 / 선 키로 바꾼다. 이동 단계([Networked])를 보고 매 틱 부르므로 되돌려 다시 돌려도 맞는 키로 움직인다.
+    /// </summary>
+    public void SetCrawling(bool crawling)
+    {
+        if (_crawling == crawling)
+        {
+            return;
+        }
+
+        _crawling = crawling;
+        _controller.height = crawling ? _crawlHeight : _standingHeight;
+        _controller.center = crawling ? _crawlCenter : _standingCenter;
+    }
+
+    /// <summary>
+    /// 덕트 안에서 바닥의 적 몸에 막히지 않게 한다. 적의 크기나 덕트 높이가 바뀌어 충돌체가 덕트에 닿더라도 길이 막히지 않는다.
     /// 덕트 안에 있는 동안 매 틱 다시 걸고(늦게 스폰된 적 포함), 나오면 한 번 되돌린다.
     /// 컨트롤러를 껐다 켜는 것만으로는 무시 설정이 풀리지 않는다. 적마다 충돌체는 한 번만 찾는다.
     /// </summary>
@@ -102,12 +131,12 @@ public sealed class VentTraveler
     /// </summary>
     /// <param name="floorPoint">바닥 표면의 점.</param>
     /// <param name="yaw">그릴의 수평 회전각(도).</param>
-    /// <param name="inDuct">덕트 안의 자리다. 덕트를 관통한 바닥의 적은 자리를 막은 것으로 보지 않는다.</param>
+    /// <param name="inDuct">덕트 안의 자리다. 기는 키로 재고, 바닥의 적은 자리를 막은 것으로 보지 않는다.</param>
     /// <param name="pivot">찾은 자리의 플레이어 피벗 위치.</param>
     public bool TryFindLanding(Vector3 floorPoint, float yaw, bool inDuct, out Vector3 pivot)
     {
         Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
-        Vector3 bodyOffset = Vector3.up * (PivotAboveFloor + CenterHeight);
+        Vector3 bodyOffset = Vector3.up * (PivotAboveFloor + CenterHeight(inDuct));
         Vector3 origin = floorPoint + bodyOffset;
 
         for (int i = 0; i < VentTravelRule.LandingCandidateCount; i++)
@@ -157,17 +186,17 @@ public sealed class VentTraveler
         _controller.enabled = true;
     }
 
-    private bool IsOccupied(Vector3 pivot, bool ignoreEnemies)
+    private bool IsOccupied(Vector3 pivot, bool inDuct)
     {
-        Vector3 center = pivot + Vector3.up * CenterHeight;
-        Vector3 offset = Vector3.up * Mathf.Max(0f, HalfHeight - Radius);
+        Vector3 center = pivot + Vector3.up * CenterHeight(inDuct);
+        Vector3 offset = Vector3.up * Mathf.Max(0f, HalfHeight(inDuct) - Radius);
         int count = Physics.OverlapCapsuleNonAlloc(center + offset, center - offset, Radius * OccupancyRadius, _overlaps,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
         for (int i = 0; i < count; i++)
         {
             if (!_overlaps[i].transform.IsChildOf(_body) &&
-                !(ignoreEnemies && _overlaps[i].GetComponentInParent<EnemyAgent>() != null))
+                !(inDuct && _overlaps[i].GetComponentInParent<EnemyAgent>() != null))
             {
                 return true;
             }

@@ -444,13 +444,13 @@ MonoBehaviour:
     initialState: 1
   _vents:
   - id: Vent_01
-    position: {x: 38, y: 2.95, z: 4}
+    position: {x: 38, y: 3.9, z: 4}
   - id: Vent_02
-    position: {x: -23.425003, y: 2.95, z: -50.074997}
+    position: {x: -23.537498, y: 3.9, z: -50.0625}
   - id: Vent_03
-    position: {x: -38, y: 2.95, z: 12.75}
+    position: {x: -38, y: 3.9, z: 12.75}
   - id: Vent_04
-    position: {x: -44, y: 2.95, z: -57}
+    position: {x: -44, y: 3.9, z: -57}
   _powerPanels:
   - id: node_southhall
     position: {x: 7.04, y: 0, z: -81.45}

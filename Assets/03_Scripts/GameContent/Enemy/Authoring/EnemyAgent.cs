@@ -117,6 +117,12 @@ namespace Pawntom.Enemy.Authoring
             }
         }
 
+        /// <summary>기준점(transform)에서 발까지의 높이(m). 내비메시 위로 띄운 만큼이다.</summary>
+        public float BodyBelowPivot
+        {
+            get { return _navMeshAgent != null ? _navMeshAgent.baseOffset * transform.lossyScale.y : 0f; }
+        }
+
         private readonly EnemyStun _stun = new EnemyStun();
 
         /// <summary>스턴 중인가. 스턴 중인 적은 이동도 공격도 하지 않는다.</summary>

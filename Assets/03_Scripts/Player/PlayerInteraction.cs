@@ -246,7 +246,7 @@ public class PlayerInteraction : NetworkBehaviour
             return VentAim.Reserved;
         }
 
-        bool canPass = VentPassage.CanPlayerPass(_playerData);
+        bool canPass = VentGrille.CanPlayerRide(_playerData);
         grille = _playerController.FindVentTarget(false, out use);
 
         if (grille != null)

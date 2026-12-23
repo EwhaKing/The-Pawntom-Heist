@@ -22,7 +22,7 @@ public class InventoryManager : NetworkBehaviour
     private bool IsOwnerDead => _playerData != null && _playerData.IsDead;
     private PlayerController _playerController;
 
-    /// <summary>천장 덕트 안이라 버릴 수 없다. 덕트에 남은 열쇠는 카오스 삼색만 되찾을 수 있다.</summary>
+    /// <summary>천장 덕트 안이라 버릴 수 없다. 덕트에 남은 열쇠는 덕트를 탈 수 있는 캐릭터만 되찾을 수 있다.</summary>
     private bool IsOwnerInsideVent => _playerController != null && _playerController.IsInsideVent;
 
     public const int MaxSlotCount = 4;

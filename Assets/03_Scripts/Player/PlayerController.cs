@@ -52,9 +52,9 @@ public class PlayerController : NetworkBehaviour
     [SerializeField, Min(0.01f)] private float _contactDamageInterval = 1f;
     [Networked] private TickTimer ContactDamageCooldown { get; set; }
 
-    [Header("Ceiling Vent (카오스 삼색 전용 천장 덕트)")]
+    [Header("Ceiling Vent (천장 덕트. 탈 수 있는 캐릭터는 VentGrille.CanPlayerRide)")]
     [Tooltip("그릴로 끌려 올라가거나 내려오는 데 걸리는 시간(초)")]
-    [SerializeField, Min(0.05f)] private float _ventRideSeconds = 0.6f;
+    [SerializeField, Min(0.05f)] private float _ventRideSeconds = 0.7f;
 
     private NetworkCharacterController _controller;
     private PlayerData _playerData;
@@ -80,6 +80,11 @@ public class PlayerController : NetworkBehaviour
         {
             _eyeHeight = playerCamera.transform.position.y - transform.position.y;
         }
+
+        Transform cameraPivot = playerCamera != null && playerCamera.transform.parent != transform ? playerCamera.transform.parent : null;
+        PlayerAnimationView animationView = GetComponent<PlayerAnimationView>();
+        _ventCrawlView = new VentCrawlView(cameraPivot, animationView != null ? animationView.ModelRoot : null,
+            _eyeHeight + _ventTraveler.PivotAboveFloor);
     }
 
     /// <summary>
@@ -210,6 +215,7 @@ public class PlayerController : NetworkBehaviour
 
         // 덕트를 오르내리는 중이면 이번 틱 이동을 환풍구가 맡는다. 입력이 한 틱 빠져도 멈추지 않게 입력보다 먼저 진행한다.
         bool ventRiding = TickVentRide();
+        _ventTraveler.SetCrawling(VentTravelRule.IsCrawling(VentState));
         _ventTraveler.SetEnemyBodiesIgnored(VentState == VentPhase.InDuct);
 
         if (VentState == VentPhase.None)
@@ -286,6 +292,11 @@ public class PlayerController : NetworkBehaviour
         // 다른 클라이언트의 비활성 카메라도 관전용 1인칭 시점을 유지합니다.
         if (playerCamera != null && !Object.HasInputAuthority)
             playerCamera.transform.localRotation = Quaternion.Euler(ViewPitch, 0f, 0f);
+
+        // 시뮬레이션을 돌리지 않는 피어(다른 사람의 플레이어)도 같은 키·자세로 맞춘다.
+        bool crawling = VentTravelRule.IsCrawling(VentState);
+        _ventTraveler.SetCrawling(crawling);
+        _ventCrawlView.Tick(crawling, Time.deltaTime);
     }
 
     private void OnControllerColliderHit(ControllerColliderHit hit)
@@ -354,6 +365,7 @@ public class PlayerController : NetworkBehaviour
     [Networked] private TickTimer VentLockTimer { get; set; }
 
     private VentTraveler _ventTraveler;
+    private VentCrawlView _ventCrawlView;
     private float _eyeHeight = DefaultEyeHeight;
 
     /// <summary>그릴을 통해 오르내리는 중이다(다른 상호작용을 받지 않는다).</summary>
@@ -427,7 +439,7 @@ public class PlayerController : NetworkBehaviour
         {
             Pressed = true,
             Target = use,
-            CatAllowed = VentPassage.CanPlayerPass(_playerData),
+            CatAllowed = VentGrille.CanPlayerRide(_playerData),
             Dead = _playerData.IsDead,
             Parkouring = IsParkourActive,
             Locked = !VentLockTimer.ExpiredOrNotRunning(Runner),
@@ -457,6 +469,7 @@ public class PlayerController : NetworkBehaviour
         VentYaw = grille.Yaw;
         VentElapsed = 0f;
         VentState = entering ? VentPhase.Climbing : VentPhase.Dropping;
+        _ventTraveler.SetCrawling(VentTravelRule.IsCrawling(VentState));
         _controller.Velocity = Vector3.zero;
         _controller.Grounded = false;
         return true;
@@ -518,6 +531,7 @@ public class PlayerController : NetworkBehaviour
     {
         VentState = VentPhase.None;
         _ventTraveler.SetEnemyBodiesIgnored(false);
+        _ventTraveler.SetCrawling(false);
         VentElapsed = 0f;
         VentLockTimer = TickTimer.None;
         VentInteractHeld = true; // 키를 누른 채 되살아나도 한 번 떼기 전까지는 누름으로 세지 않는다

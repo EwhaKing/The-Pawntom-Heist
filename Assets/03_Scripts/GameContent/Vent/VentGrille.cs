@@ -3,7 +3,7 @@ using Pawntom.Stage;
 using UnityEngine;
 
 /// <summary>
-/// 천장 덕트의 출입구(그릴). 카오스 삼색이 아래에서 겨누고 상호작용하면 덕트 안으로, 덕트 안에서 상호작용하면 아래로 내려온다.
+/// 천장 덕트의 출입구(그릴). 탈 수 있는 캐릭터(<see cref="CanPlayerRide"/>)가 아래에서 겨누고 상호작용하면 덕트 안으로, 덕트 안에서 상호작용하면 아래로 내려온다.
 /// <para>
 /// 씬에 고정된 위치 정보일 뿐이다. 네트워크 오브젝트가 아니고 상태도 없다. 출입 판정과 이동은
 /// <see cref="PlayerController"/> 가 네트워크 입력의 Interact 로 틱 안에서 하고, 대상은 각 피어가 자기 시뮬레이션 위치로
@@ -15,6 +15,12 @@ using UnityEngine;
 [AddComponentMenu("Pawntom/Gameplay/Vent Grille")]
 public sealed class VentGrille : MonoBehaviour
 {
+    // 임시(2026-12-23 사용자 요청): 모든 캐릭터가 천장 덕트를 탄다.
+    // 기획(GAME_DESIGN §3.2)대로 카오스 삼색 전용으로 되돌리려면 이 값만 false 로 바꾼다.
+    private const bool EveryCatCanRide = true;
+
+    private static readonly VentAccessRule RideRule = new VentAccessRule((int)CatType.CalicoCat, EveryCatCanRide);
+
     [Tooltip("이 그릴이 달린 덕트. 비우면 부모에서 찾는다")]
     [SerializeField] private VentDuct _duct;
 
@@ -30,6 +36,13 @@ public sealed class VentGrille : MonoBehaviour
     [SerializeField] private string _blockedMessage = "카오스 삼색만 지나갈 수 있는 좁은 환풍구입니다";
 
     private static readonly List<VentGrille> ActiveGrilles = new List<VentGrille>(8);
+
+    /// <summary>이 플레이어가 천장 덕트를 탈 수 있는가(모든 피어에서 같은 네트워크 값으로 판정).</summary>
+    public static bool CanPlayerRide(PlayerData player)
+    {
+        bool hasData = player != null && player.Object != null && player.Object.IsValid;
+        return hasData && RideRule.CanPass((int)player.SelectedCatType);
+    }
 
     /// <summary>쓸 수 있는 그릴이 씬에 하나라도 있는가.</summary>
     public static bool Any

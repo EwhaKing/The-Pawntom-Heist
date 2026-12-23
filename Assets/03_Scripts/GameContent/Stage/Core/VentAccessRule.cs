@@ -11,12 +11,21 @@ namespace Pawntom.Stage
     {
         private const int MaxTypeValue = 31;
 
+        private const uint EveryCat = uint.MaxValue;
+
         private readonly uint _allowedMask;
 
         /// <param name="allowedCatTypeValue">통과할 수 있는 캐릭터 값(0~31). 범위 밖이면 아무도 통과하지 못한다.</param>
         public VentAccessRule(int allowedCatTypeValue)
         {
             _allowedMask = Bit(allowedCatTypeValue);
+        }
+
+        /// <param name="allowedCatTypeValue">원래 통과할 수 있는 캐릭터 값(0~31).</param>
+        /// <param name="allowEveryCat">참이면 위 값과 상관없이 모든 캐릭터를 통과시킨다(임시 개방용).</param>
+        public VentAccessRule(int allowedCatTypeValue, bool allowEveryCat)
+        {
+            _allowedMask = allowEveryCat ? EveryCat : Bit(allowedCatTypeValue);
         }
 
         /// <summary>이 캐릭터 값이 통로를 지나갈 수 있는가.</summary>

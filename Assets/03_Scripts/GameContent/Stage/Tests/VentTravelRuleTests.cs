@@ -207,7 +207,7 @@ namespace Pawntom.Stage.Tests
         [Test]
         public void TryScoreExit_OutsideDuctSideWall_MissesEvenWhenLoose()
         {
-            // 폭 1.6m 덕트의 벽 바깥에 붙은 몸(반지름 0.4m)의 중심은 1.2m 이상 떨어져 있다.
+            // 덕트와 같은 높이의 바깥에 있어도 몸(반지름 0.4m)이 벽에서 떨어져 있으면 내려가기가 잡히지 않는다.
             var feet = new StageVector(1.2f, DuctY, 0f);
 
             Assert.IsFalse(VentTravelRule.TryScoreExit(feet, Grille, true, out _));
@@ -265,6 +265,17 @@ namespace Pawntom.Stage.Tests
         public void IsInsideVent_AfterDropping_EndsProtection()
         {
             Assert.IsFalse(VentTravelRule.IsInsideVent(VentTravelRule.PhaseAfterArrival(VentPhase.Dropping)));
+        }
+
+        // ───────── 기는 자세 ─────────
+
+        [TestCase(VentPhase.None, false)]
+        [TestCase(VentPhase.Climbing, true)]
+        [TestCase(VentPhase.InDuct, true)]
+        [TestCase(VentPhase.Dropping, false)]
+        public void IsCrawling_FromGrabUntilLeavingDuct(VentPhase phase, bool expected)
+        {
+            Assert.AreEqual(expected, VentTravelRule.IsCrawling(phase));
         }
 
         // ───────── 도착 자리 ─────────

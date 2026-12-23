@@ -50,6 +50,19 @@ namespace Pawntom.Enemy.Tests
             Assert.AreEqual(20f, damage.Tick(0.5f, Vector3.zero, attackers), 0.0001f);
         }
 
+        [TestCase(0.13f, true)]  // 발치에 선 플레이어
+        [TestCase(2.4f, true)]   // 기준점보다 0.9m 위
+        [TestCase(2.6f, false)]  // 높은 곳으로 피함
+        [TestCase(-1.2f, false)] // 아래층
+        public void Tick_TallAttacker_MeasuresFromWholeBody(float playerY, bool bites)
+        {
+            // 브루투스: 기준점이 1.5m 높이라 기준점끼리만 재면 바닥의 플레이어를 물지 못한다.
+            var damage = new EnemyContactDamage(1f);
+            var attackers = new List<EnemyAttacker> { new EnemyAttacker(new Vector3(0.5f, 1.5f, 0f), 1.5f, 20f, 1f, 1.5f) };
+
+            Assert.AreEqual(bites ? 20f : 0f, damage.Tick(0.016f, new Vector3(0f, playerY, 0f), attackers), 0.0001f);
+        }
+
         [Test]
         public void Tick_PlayerHighAbove_DealsNothing()
         {

@@ -68,6 +68,29 @@ namespace Pawntom.Stage.Tests
             Assert.IsFalse(rule.ShouldIgnoreCollision(true, OrangeCat));
         }
 
+        [TestCase(BlackCat)]
+        [TestCase(TabbyCat)]
+        [TestCase(OrangeCat)]
+        [TestCase(CalicoCat)]
+        public void CanPass_TemporarilyOpenToEveryCat_AllPass(int catType)
+        {
+            Assert.IsTrue(new VentAccessRule(CalicoCat, true).CanPass(catType));
+        }
+
+        [TestCase(OrangeCat, false)]
+        [TestCase(CalicoCat, true)]
+        public void CanPass_OpeningTurnedOff_BackToCalicoOnly(int catType, bool expected)
+        {
+            Assert.AreEqual(expected, new VentAccessRule(CalicoCat, false).CanPass(catType));
+        }
+
+        [TestCase(-1)]
+        [TestCase(32)]
+        public void CanPass_TemporarilyOpenToEveryCat_UnknownValueStillBlocked(int catType)
+        {
+            Assert.IsFalse(new VentAccessRule(CalicoCat, true).CanPass(catType));
+        }
+
         [Test]
         public void CanPass_InvalidAllowedValue_BlocksEveryone()
         {

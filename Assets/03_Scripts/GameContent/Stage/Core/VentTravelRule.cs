@@ -11,7 +11,7 @@ namespace Pawntom.Stage
         /// <summary>그릴로 끌려 올라가는 중.</summary>
         Climbing = 1,
 
-        /// <summary>덕트 안. 평소처럼 걷되 점프·파쿠르는 막는다.</summary>
+        /// <summary>덕트 안. 낮은 자세로 기어 다니며 점프·파쿠르는 막는다.</summary>
         InDuct = 2,
 
         /// <summary>그릴 아래 바닥으로 내려가는 중.</summary>
@@ -84,7 +84,7 @@ namespace Pawntom.Stage
         /// </summary>
         public const float EnterMaxAngle = 35f;
 
-        /// <summary>덕트 안쪽 점에서 이 수평 거리(m) 안이면 내려간다. 덕트 옆 벽 밖(1.2m 이상)에서는 닿지 않는 값이다.</summary>
+        /// <summary>덕트 안쪽 점에서 이 수평 거리(m) 안이면 내려간다. 아래층 바닥에서는 높이 차 때문에 닿지 않는다.</summary>
         public const float ExitRadius = 1f;
 
         public const float ExitHeightTolerance = 0.8f;
@@ -113,12 +113,21 @@ namespace Pawntom.Stage
 
         /// <summary>
         /// 덕트를 오르내리거나 덕트 안에 있다. 이 동안에는 바닥의 적이 물지 못하고 아이템도 버릴 수 없다.
-        /// 키 큰 적(브루투스)은 몸이 덕트 높이까지 올라오므로 거리·충돌만으로는 덕트 바닥 너머의 대상을 가려내지 못한다.
-        /// 덕트에 버린 열쇠는 카오스 삼색만 되찾을 수 있어, 그 플레이어가 죽으면 금고를 열 수 없게 된다.
+        /// 물기 판정은 수평 거리와 발 높이만 보므로 덕트 바닥 너머의 대상을 가려내지 못한다.
+        /// 덕트에 버린 열쇠는 덕트를 탈 수 있는 캐릭터(기획: 카오스 삼색)만 되찾을 수 있어, 그 플레이어가 죽으면 금고를 열 수 없게 된다.
         /// </summary>
         public static bool IsInsideVent(VentPhase phase)
         {
             return phase != VentPhase.None;
+        }
+
+        /// <summary>
+        /// 낮은 자세(작은 충돌체)로 있는 단계. 덕트는 서서 들어갈 수 없는 높이라 올라가기 시작할 때부터 몸을 줄이고,
+        /// 내려가기 시작하면 바로 선 키로 되돌린다.
+        /// </summary>
+        public static bool IsCrawling(VentPhase phase)
+        {
+            return phase == VentPhase.Climbing || phase == VentPhase.InDuct;
         }
 
         public static VentDecision Decide(in VentUseRequest request)
