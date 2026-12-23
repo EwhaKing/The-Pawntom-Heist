@@ -54,7 +54,7 @@ public class PlayerController : NetworkBehaviour
 
     [Header("Ceiling Vent (천장 덕트. 탈 수 있는 캐릭터는 VentGrille.CanPlayerRide)")]
     [Tooltip("그릴로 끌려 올라가거나 내려오는 데 걸리는 시간(초)")]
-    [SerializeField, Min(0.05f)] private float _ventRideSeconds = 0.7f;
+    [SerializeField, Min(0.05f)] private float _ventRideSeconds = 0.9f;
 
     private NetworkCharacterController _controller;
     private PlayerData _playerData;
@@ -213,7 +213,7 @@ public class PlayerController : NetworkBehaviour
             return;
         }
 
-        // 덕트를 오르내리는 중이면 이번 틱 이동을 환풍구가 맡는다. 입력이 한 틱 빠져도 멈추지 않게 입력보다 먼저 진행한다.
+        // 통로에 붙거나 덕트 입구를 넘는 중이면 이번 틱 이동을 환풍구가 맡는다. 입력이 한 틱 빠져도 멈추지 않게 입력보다 먼저 진행한다.
         bool ventRiding = TickVentRide();
         _ventTraveler.SetCrawling(VentTravelRule.IsCrawling(VentState));
         _ventTraveler.SetEnemyBodiesIgnored(VentState == VentPhase.InDuct);
@@ -240,6 +240,23 @@ public class PlayerController : NetworkBehaviour
 
             _previousButtons = input.Buttons;
             return;
+        }
+
+        // 벽 통로를 다 올라와 입구에 닿으면 계속 오르는 것만으로 기어 들어간다.
+        if (input.Move.y > VentClimbInput && _parkour != null && _parkour.Mode == ParkourMode.WallCling)
+        {
+            VentGrille mouth = VentGrille.FindMouth(transform.position);
+
+            if (mouth != null)
+            {
+                if (TryStartVent(mouth, VentUse.Enter))
+                {
+                    _previousButtons = input.Buttons;
+                    return;
+                }
+
+                input.Move.y = 0f; // 들어갈 수 없으면 입구 앞에서 멈춘다. 뚫린 입구를 벽 끝으로 보고 천장 위로 넘어가지 않게.
+            }
         }
 
         bool wantsToSprint =
@@ -353,9 +370,11 @@ public class PlayerController : NetworkBehaviour
     // 아이템 줍기에 쓴 누름이 늦게 도착한 입력 틱에서 환풍구 출입으로 또 쓰이지 않게 막는 시간.
     private const float VentLockSeconds = 0.25f;
 
+    private const float VentClimbInput = 0.1f;
+
     [Networked] private VentPhase VentState { get; set; }
     [Networked] private Vector3 VentFrom { get; set; }
-    [Networked] private Vector3 VentAxis { get; set; } // 그릴의 세로축(X·Z 만 쓴다)
+    [Networked] private Vector3 VentAxis { get; set; } // 벽 통로 앞의 세로축(X·Z 만 쓴다)
     [Networked] private Vector3 VentTo { get; set; }   // 덕트 안에 있는 동안에는 덕트 바닥 높이의 기준으로 남는다
     [Networked] private float VentYaw { get; set; }
     [Networked] private float VentElapsed { get; set; }
@@ -368,13 +387,13 @@ public class PlayerController : NetworkBehaviour
     private VentCrawlView _ventCrawlView;
     private float _eyeHeight = DefaultEyeHeight;
 
-    /// <summary>그릴을 통해 오르내리는 중이다(다른 상호작용을 받지 않는다).</summary>
+    /// <summary>벽 통로에 뛰어 붙거나 덕트 입구를 넘는 중이다(다른 상호작용을 받지 않는다).</summary>
     public bool IsVentRiding
     {
         get { return Object != null && Object.IsValid && VentTravelRule.IsRiding(VentState); }
     }
 
-    /// <summary>덕트를 오르내리거나 덕트 안에 있다(<see cref="VentTravelRule.IsInsideVent"/>).</summary>
+    /// <summary>덕트 입구를 넘는 중이거나 덕트 안에 있다(<see cref="VentTravelRule.IsInsideVent"/>).</summary>
     public bool IsInsideVent
     {
         get { return Object != null && Object.IsValid && VentTravelRule.IsInsideVent(VentState); }
@@ -383,7 +402,7 @@ public class PlayerController : NetworkBehaviour
     /// <summary>
     /// 지금 자세로 쓸 수 있는 그릴. 안내 표시(PlayerInteraction)와 틱 판정이 함께 쓴다. 캐릭터 종류는 보지 않는다.
     /// </summary>
-    /// <param name="loose">true 면 조금 넓게, 파쿠르 중에도 찾는다(<see cref="VentTravelRule.TryScoreEnter"/>).</param>
+    /// <param name="loose">true 면 조금 넓게, 파쿠르 중에도 찾는다(<see cref="VentTravelRule.TryScoreMount"/>).</param>
     public VentGrille FindVentTarget(bool loose, out VentUse use)
     {
         use = VentUse.None;
@@ -396,9 +415,9 @@ public class PlayerController : NetworkBehaviour
         Vector3 feet = transform.position;
         Vector3 eye = feet + Vector3.up * _eyeHeight;
         Vector3 look = Quaternion.Euler(ViewPitch, transform.eulerAngles.y, 0f) * Vector3.forward;
-        VentGrille grille = VentGrille.Find(feet, eye, look, loose, out use);
+        VentGrille grille = VentGrille.Find(feet, look, loose, out use);
 
-        if (grille != null && use == VentUse.Enter && !_ventTraveler.HasClearView(eye, grille))
+        if (grille != null && use == VentUse.Mount && !_ventTraveler.HasClearPath(eye, grille))
         {
             use = VentUse.None;
             return null;
@@ -429,12 +448,12 @@ public class PlayerController : NetworkBehaviour
         }
 
         VentGrille grille = FindVentTarget(false, out VentUse use);
+        return grille != null && TryStartVent(grille, use);
+    }
 
-        if (grille == null)
-        {
-            return false;
-        }
-
+    /// <summary>붙기·들어가기·나오기를 시작한다. 지금 할 수 없으면 false.</summary>
+    private bool TryStartVent(VentGrille grille, VentUse use)
+    {
         VentDecision decision = VentTravelRule.Decide(new VentUseRequest
         {
             Pressed = true,
@@ -446,33 +465,71 @@ public class PlayerController : NetworkBehaviour
             Phase = VentState,
         });
 
-        if (decision != VentDecision.Enter && decision != VentDecision.Exit)
+        Vector3 lift = Vector3.up * _ventTraveler.PivotAboveFloor;
+        Vector3 target;
+        bool isFree;
+        VentPhase phase;
+
+        switch (decision)
         {
-            return false;
+            case VentDecision.Mount:
+                if (_parkour == null || !_parkour.CanCling)
+                {
+                    FlashVentWarning("지쳐서 벽에 매달릴 수 없습니다");
+                    return false;
+                }
+
+                phase = VentPhase.Mounting;
+                target = LevelLayoutData.ToUnity(VentTravelRule.MountPoint(LevelLayoutData.ToStage(transform.position),
+                    LevelLayoutData.ToStage(grille.FloorPoint), LevelLayoutData.ToStage(grille.Into))) + lift;
+                isFree = _ventTraveler.CanHangAt(target);
+                break;
+
+            case VentDecision.Exit:
+                phase = VentPhase.Dropping;
+                target = LevelLayoutData.ToUnity(VentTravelRule.HangPoint(
+                    LevelLayoutData.ToStage(grille.FloorPoint), LevelLayoutData.ToStage(grille.DuctPoint))) + lift;
+                isFree = _ventTraveler.CanHangAt(target);
+                break;
+
+            case VentDecision.Enter:
+                phase = VentPhase.Climbing;
+                isFree = _ventTraveler.TryFindLanding(grille.DuctPoint, grille.Yaw, true, out target);
+                break;
+
+            case VentDecision.DeniedCat:
+                FlashVentWarning(grille.BlockedMessage);
+                return false;
+
+            default:
+                return false;
         }
 
-        bool entering = decision == VentDecision.Enter;
-
-        if (!_ventTraveler.TryFindLanding(entering ? grille.DuctPoint : grille.FloorPoint, grille.Yaw, entering, out Vector3 landing))
+        if (!isFree)
         {
-            if (Runner.IsForward && Object.HasInputAuthority)
-            {
-                InteractPrompt.Flash("환풍구 건너편이 막혀 있습니다", InteractPrompt.WarningColor);
-            }
-
+            FlashVentWarning("환풍구 건너편이 막혀 있습니다");
             return false;
         }
 
         VentFrom = transform.position;
-        VentAxis = grille.AimPoint;
-        VentTo = landing;
+        VentAxis = phase == VentPhase.Dropping ? target : transform.position;
+        VentTo = target;
         VentYaw = grille.Yaw;
         VentElapsed = 0f;
-        VentState = entering ? VentPhase.Climbing : VentPhase.Dropping;
+        VentState = phase;
+        _parkour?.ResetState();
         _ventTraveler.SetCrawling(VentTravelRule.IsCrawling(VentState));
         _controller.Velocity = Vector3.zero;
         _controller.Grounded = false;
         return true;
+    }
+
+    private void FlashVentWarning(string message)
+    {
+        if (Runner.IsForward && Object.HasInputAuthority)
+        {
+            InteractPrompt.Flash(message, InteractPrompt.WarningColor);
+        }
     }
 
     /// <returns>이번 틱 이동을 환풍구가 맡았다.</returns>
@@ -495,33 +552,52 @@ public class PlayerController : NetworkBehaviour
         }
 
         VentElapsed += Runner.DeltaTime;
-        float progress = VentTravelRule.Progress(VentElapsed, _ventRideSeconds);
+        bool mounting = VentState == VentPhase.Mounting;
+        float progress = VentTravelRule.Progress(VentElapsed, mounting ? VentTravelRule.MountSeconds : _ventRideSeconds);
         Vector3 before = transform.position;
 
         if (progress >= 1f)
         {
-            VentTo = _ventTraveler.ResolveArrival(VentTo, VentYaw, VentState == VentPhase.Climbing);
+            bool intoDuct = VentState == VentPhase.Climbing;
+
+            if (intoDuct)
+            {
+                VentTo = _ventTraveler.ResolveArrival(VentTo, VentYaw, true);
+            }
+
             _ventTraveler.SetPosition(VentTo);
             VentState = VentTravelRule.PhaseAfterArrival(VentState);
             _controller.Velocity = Vector3.zero;
-            _controller.Grounded = true;
+            _controller.Grounded = intoDuct;
+
+            if (!intoDuct)
+            {
+                // 여기부터는 벽타기가 맡는다. 나올 때 누르고 있던 W 로 곧바로 다시 올라가지 않게 한 번 떼게 한다.
+                _parkour?.ClingTo(Quaternion.Euler(0f, VentYaw, 0f) * Vector3.back, !mounting);
+            }
+
             return true;
         }
 
-        Vector3 target = LevelLayoutData.ToUnity(VentTravelRule.Evaluate(
-            LevelLayoutData.ToStage(VentFrom), LevelLayoutData.ToStage(VentAxis), LevelLayoutData.ToStage(VentTo), progress));
+        StageVector from = LevelLayoutData.ToStage(VentFrom);
+        StageVector to = LevelLayoutData.ToStage(VentTo);
+        Vector3 target = LevelLayoutData.ToUnity(mounting
+            ? VentTravelRule.EvaluateMount(from, to, progress)
+            : VentTravelRule.Evaluate(from, LevelLayoutData.ToStage(VentAxis), to, progress));
         _ventTraveler.SetPosition(target);
         _controller.Velocity = (target - before) * Runner.TickRate;
         _controller.Grounded = false;
         return true;
     }
 
-    /// <summary>사망: 오르내리던 몸이 공중에 멈추지 않게 아래쪽 자리에 두고 상태를 지운다.</summary>
+    /// <summary>사망: 입구를 넘던 몸이 공중에 멈추지 않게 통로 아래 바닥에 두고 상태를 지운다.</summary>
     private void ResetVentState()
     {
         if (VentTravelRule.IsRiding(VentState))
         {
-            _ventTraveler.SetPosition(VentState == VentPhase.Climbing ? VentFrom : VentTo);
+            _ventTraveler.SetCrawling(false);
+            _ventTraveler.SetPosition(VentState == VentPhase.Dropping ? VentTo : VentFrom);
+            _ventTraveler.SettleOnFloor();
         }
 
         ClearVentState();

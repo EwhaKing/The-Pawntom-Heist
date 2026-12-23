@@ -10,6 +10,7 @@ using UnityEngine;
 public sealed class VentTraveler
 {
     private const float FloorSearch = 0.35f;     // 지정한 서는 점과 실제 바닥의 높이 차이 허용(m)
+    private const float SettleSearch = 8f;
     private const float MinFloorNormalY = 0.7f;
     private const float OccupancyRadius = 0.9f;  // 벽에 살짝 닿는 것은 막힘으로 보지 않는다
     private const float MinDistance = 0.01f;
@@ -117,13 +118,30 @@ public sealed class VentTraveler
         }
     }
 
-    /// <summary>눈에서 그릴까지 벽·문이 가리지 않는가. 그릴이 달린 덕트 자신과 사람·적은 가림이 아니다.</summary>
-    public bool HasClearView(Vector3 eye, VentGrille grille)
+    /// <summary>통로 앞 서는 점까지 벽·문이 가리지 않는가(눈높이로 잰다). 사람·적은 가림이 아니다.</summary>
+    public bool HasClearPath(Vector3 eye, VentGrille grille)
     {
-        Vector3 delta = grille.AimPoint - eye;
+        Vector3 floor = grille.FloorPoint;
+        Vector3 delta = new Vector3(floor.x, eye.y, floor.z) - eye;
         float distance = delta.magnitude;
-        Transform duct = grille.Duct != null ? grille.Duct.transform : grille.transform;
-        return distance < MinDistance || !IsPathBlocked(eye, delta / distance, distance, duct);
+        return distance < MinDistance || !IsPathBlocked(eye, delta / distance, distance, null);
+    }
+
+    /// <summary>벽 통로의 이 자리(피벗)에 선 키로 매달릴 수 있는가. 다른 플레이어가 매달려 있으면 안 된다.</summary>
+    public bool CanHangAt(Vector3 pivot)
+    {
+        return !IsOccupied(pivot, false);
+    }
+
+    /// <summary>바로 아래 바닥에 내려놓는다(입구를 넘다가 사망한 몸이 공중에 남지 않게).</summary>
+    public void SettleOnFloor()
+    {
+        Vector3 center = _body.position + Vector3.up * CenterHeight(false);
+
+        if (TryFindFloor(center, SettleSearch, out float floorY))
+        {
+            SetPosition(new Vector3(_body.position.x, floorY + PivotAboveFloor, _body.position.z));
+        }
     }
 
     /// <summary>
@@ -151,7 +169,8 @@ public sealed class VentTraveler
                 continue;
             }
 
-            if (!TryFindFloor(center, bodyOffset.y, out float floorY))
+            // 지정한 서는 점과 높이가 크게 다른 바닥(상자 위·덕트 아래)은 도착 자리가 아니다.
+            if (!TryFindFloor(center, bodyOffset.y + FloorSearch, out float floorY) || floorY > floorPoint.y + FloorSearch)
             {
                 continue;
             }
@@ -223,9 +242,9 @@ public sealed class VentTraveler
         return false;
     }
 
-    private bool TryFindFloor(Vector3 center, float expectedDrop, out float floorY)
+    private bool TryFindFloor(Vector3 center, float maxDrop, out float floorY)
     {
-        int count = Physics.RaycastNonAlloc(center, Vector3.down, _hits, expectedDrop + FloorSearch,
+        int count = Physics.RaycastNonAlloc(center, Vector3.down, _hits, maxDrop,
             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         float nearest = float.MaxValue;
         int found = -1;
@@ -240,7 +259,7 @@ public sealed class VentTraveler
         }
 
         floorY = found >= 0 ? _hits[found].point.y : 0f;
-        return found >= 0 && nearest >= expectedDrop - FloorSearch && _hits[found].normal.y >= MinFloorNormalY;
+        return found >= 0 && _hits[found].normal.y >= MinFloorNormalY;
     }
 
     // 플레이어(나 포함)와 적. 움직이므로 벽·바닥으로 세지 않는다. 키를 누른 틱과 도착 틱에만 불린다.

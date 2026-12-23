@@ -239,6 +239,31 @@ public class PlayerParkour : NetworkBehaviour
         return true;
     }
 
+    /// <summary>지금 벽을 붙잡을 힘이 있는가(스태미나·사망·씬 스위치).</summary>
+    public bool CanCling
+    {
+        get { return ParkourRules.IsEnabled && CanHold(); }
+    }
+
+    /// <summary>
+    /// 이미 벽 앞에 와 있는 몸을 벽에 붙인다(환풍구 통로). 붙잡을 힘이 없으면 붙지 않고 그대로 떨어진다.
+    /// </summary>
+    /// <param name="normal">벽에서 바깥을 향하는 수평 방향.</param>
+    /// <param name="latchMove">true 면 누르고 있던 이동 키를 한 번 떼야 움직인다.</param>
+    public bool ClingTo(Vector3 normal, bool latchMove)
+    {
+        if (!CanCling)
+        {
+            return false;
+        }
+
+        WallNormal = Flat(normal);
+        MoveLatched = latchMove;
+        Enter(ParkourMode.WallCling);
+        _ncc.Velocity = Vector3.zero;
+        return true;
+    }
+
     /// <summary>사망·튜토리얼 리셋 등에서 파쿠르 상태를 즉시 끈다.</summary>
     public void ResetState()
     {
@@ -810,7 +835,7 @@ public class PlayerParkour : NetworkBehaviour
         return found;
     }
 
-    /// <summary>나·다른 플레이어·적·굴러다니는 물체·철봉·환풍구 덕트는 붙는 벽이 아니다(덕트는 그릴로만 드나든다).</summary>
+    /// <summary>나·다른 플레이어·적·굴러다니는 물체·철봉·환풍구 덕트는 붙는 벽이 아니다(덕트 아래 벽 통로는 탈 수 있다).</summary>
     private bool IsValidSurface(Collider collider, Rigidbody body)
     {
         if (collider.transform.IsChildOf(transform) ||

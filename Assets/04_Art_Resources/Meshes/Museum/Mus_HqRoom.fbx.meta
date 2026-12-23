@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: d136ae5ba20e46f43892bf7d62c665b3
+guid: f75960084f3776545b32d049aa124e85
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
@@ -84,6 +84,61 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_Mus_HazardY
     second: {fileID: 2100000, guid: adf2c4e92e4c86746b2e697835ccb14a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqCeil
+    second: {fileID: 2100000, guid: 87d638575b2efff498349fc600d95e74, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqCove
+    second: {fileID: 2100000, guid: 584d17f7032937f4ebd9afd6df2b4dcd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqDark
+    second: {fileID: 2100000, guid: ca06a619f2ce37645be8955078930700, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqFloor
+    second: {fileID: 2100000, guid: 0ed88b87a1050924690362df162ddbf3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqGlow
+    second: {fileID: 2100000, guid: db0915e41daf7094784e22253676560a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqPanel
+    second: {fileID: 2100000, guid: f7890c770b41206488d6460b9966906d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqPaw
+    second: {fileID: 2100000, guid: 8300b712e5323bc418da926bdcae95e0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqScreen
+    second: {fileID: 2100000, guid: 7ad3bf9fb5dcd6441811e9fdb162af59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqTile
+    second: {fileID: 2100000, guid: 9d6cf0327b7866449943742447ba698a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqTileDark
+    second: {fileID: 2100000, guid: 724e776fe8b0a834a898bccdab8dae6b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqTrim
+    second: {fileID: 2100000, guid: ff30ddfbb28de4248ae0e5579be45349, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -196,7 +251,7 @@ ModelImporter:
     extraExposedTransformPaths: []
     extraUserProperties: []
     clipAnimations: []
-    isReadable: 1
+    isReadable: 0
   meshes:
     lODScreenPercentages: []
     globalScale: 1
