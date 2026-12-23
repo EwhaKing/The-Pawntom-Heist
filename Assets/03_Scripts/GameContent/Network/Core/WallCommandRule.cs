@@ -70,5 +70,35 @@ namespace Pawntom.Network
                 CheckTransition(command, unlocked, open, fieldOpenAllowed),
                 IsField(command) ? RequestVerdict.OutOfRange : RequestVerdict.NotAtTerminal);
         }
+
+        /// <summary>
+        /// 거부된 요청을 요청한 플레이어에게 보여 줄 문구. 알릴 필요가 없는 거부면 null —
+        /// 연타(쿨다운)·엇갈린 중복 요청(이미 그 상태)은 결과가 곧 화면에 보이고,
+        /// 요청자 무효·사망은 조작 UI 자체가 막혀 있어 알려도 볼 사람이 없다.
+        /// </summary>
+        public static string RejectMessage(WallCommand command, RequestVerdict verdict)
+        {
+            switch (verdict)
+            {
+                case RequestVerdict.Locked:
+                    return IsField(command)
+                        ? "잠긴 격벽입니다. 본부 단말기에서 해킹해 해금해야 합니다."
+                        : "아직 해금되지 않은 격벽입니다. 먼저 해킹하세요.";
+
+                case RequestVerdict.OutOfRange:
+                    return "격벽에서 너무 멉니다. 더 가까이 가세요.";
+
+                case RequestVerdict.NotAtTerminal:
+                    return "본부 단말기 앞에서만 격벽을 조작할 수 있습니다.";
+
+                case RequestVerdict.Disabled:
+                    return IsField(command)
+                        ? "이 격벽은 현장에서 열 수 없습니다. 본부에서 열어야 합니다."
+                        : "이 격벽은 조작할 수 없습니다.";
+
+                default:
+                    return null;
+            }
+        }
     }
 }

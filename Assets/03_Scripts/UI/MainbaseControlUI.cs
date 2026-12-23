@@ -96,6 +96,8 @@ public class MainbaseControlUI : MonoBehaviour
     [Tooltip("현재 탭이 아닌 탭 버튼에 입히는 색 (원래 색에 곱해짐)")]
     [SerializeField] private Color inactiveTabTint = new Color(0.45f, 0.45f, 0.45f, 1f);
 
+    private TerminalMapView _mapView;
+
     private readonly System.Collections.Generic.Dictionary<UnityEngine.UI.Graphic, Color> tabOriginalColors =
         new System.Collections.Generic.Dictionary<UnityEngine.UI.Graphic, Color>();
 
@@ -242,6 +244,12 @@ public class MainbaseControlUI : MonoBehaviour
     public void ShowWallTab()
     {
         SetLayer(layerWall);
+
+        if (_mapView != null)
+        {
+            _mapView.SyncWallButtons();
+        }
+
         NotifyTab(Tab.Wall);
 
         if (guideText != null)
@@ -298,7 +306,9 @@ public class MainbaseControlUI : MonoBehaviour
         }
 
         // 카메라를 맵에 맞추는 게 먼저다 — 점 버튼·격벽 버튼이 이 카메라로 위치를 계산한다.
-        TerminalMapView.Attach(mapCamera, mapRect, root != null ? root : gameObject, mapYaw, autoPlaceWallButtons);
+        // 격벽마다 손으로 버튼을 놓지 않아도 된다 — 버튼이 없는 격벽은 지도 뷰가 격벽 탭 레이어에 만들어 붙인다.
+        _mapView = TerminalMapView.Attach(mapCamera, mapRect, root != null ? root : gameObject, mapYaw, autoPlaceWallButtons,
+            layerWall != null ? layerWall.transform : null);
 
         TerminalRoomDeviceLayer.Attach(layerSprinkler, TerminalRoomDeviceLayer.Kind.Sprinkler, mapCamera, mapRect);
         TerminalRoomDeviceLayer.Attach(layerLight, TerminalRoomDeviceLayer.Kind.Light, mapCamera, mapRect);

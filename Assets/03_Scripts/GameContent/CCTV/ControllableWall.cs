@@ -194,14 +194,22 @@ public class ControllableWall : NetworkBehaviour
     /// </summary>
     public bool TryFieldOpen()
     {
-        if (!allowFieldOpen || !IsNetworkReady)
+        if (!IsNetworkReady)
         {
+            return false;
+        }
+
+        // 로컬에서 미리 걸러도 사유는 호스트 거부와 같은 경로(LocalRequestRejected)로 알린다 — 화면 안내가 한 곳에서 나간다.
+        if (!allowFieldOpen)
+        {
+            LocalRequestRejected?.Invoke(this, WallCommand.FieldOpen, RequestVerdict.Disabled);
             return false;
         }
 
         if (!IsUnlocked)
         {
             Debug.Log($"[ControllableWall] {gameObject.name} 잠김 — 접근 거부. 본부에서 해킹으로 해금해야 합니다.");
+            LocalRequestRejected?.Invoke(this, WallCommand.FieldOpen, RequestVerdict.Locked);
             return false;
         }
 
@@ -582,6 +590,8 @@ public class ControllableWall : NetworkBehaviour
         return !unlocked ? minimapClosedColor : (open ? minimapOpenColor : minimapUnlockedColor);
     }
 
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
     private MaterialPropertyBlock _worldBlock;
     private Transform _indicatorRoot;
     private Renderer[] _indicatorRenderers;
@@ -608,14 +618,25 @@ public class ControllableWall : NetworkBehaviour
             {
                 Renderer wallRenderer = actualWallRenderers[i];
 
-                if (wallRenderer == null || wallRenderer.sharedMaterial == null || !wallRenderer.sharedMaterial.HasProperty("_BaseColor"))
+                if (wallRenderer == null)
                 {
                     continue;
                 }
 
-                wallRenderer.GetPropertyBlock(_worldBlock);
-                _worldBlock.SetColor("_BaseColor", tint);
-                wallRenderer.SetPropertyBlock(_worldBlock);
+                // 문짝은 재질이 여러 개(몸판·테두리·손잡이)다. 재질마다 제 색에 곱해야 테두리 색이 흰색으로 덮이지 않는다.
+                Material[] materials = wallRenderer.sharedMaterials;
+
+                for (int m = 0; m < materials.Length; m++)
+                {
+                    if (materials[m] == null || !materials[m].HasProperty(BaseColorId))
+                    {
+                        continue;
+                    }
+
+                    wallRenderer.GetPropertyBlock(_worldBlock, m);
+                    _worldBlock.SetColor(BaseColorId, materials[m].GetColor(BaseColorId) * tint);
+                    wallRenderer.SetPropertyBlock(_worldBlock, m);
+                }
             }
         }
 
