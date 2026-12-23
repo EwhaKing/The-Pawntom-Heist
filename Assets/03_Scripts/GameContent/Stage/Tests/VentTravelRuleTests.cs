@@ -4,14 +4,14 @@ using NUnit.Framework;
 namespace Pawntom.Stage.Tests
 {
     /// <summary>
-    /// 천장 덕트 이동 규칙. 치수는 맵의 덕트(바닥 3.9m)와 벽 통로(폭 1.2m), player.prefab(몸 반지름 0.4m, 키 1.55m)에서 가져왔다.
+    /// 천장 덕트 이동 규칙. 치수는 맵의 덕트(바닥 3.9m)와 입구 아래 벽(폭 1.2m), player.prefab(몸 반지름 0.4m, 키 1.55m)에서 가져왔다.
     /// </summary>
     public sealed class VentTravelRuleTests
     {
         private const float DuctY = 3.9f;
         private const float Tolerance = 0.001f;
 
-        // 통로는 +Z 쪽 벽에 붙어 있다. 서는 점은 통로 앞면에서 몸 반지름만큼 떨어진 원점이고, 입구 안쪽 점은 벽 쪽으로 1m.
+        // 오르는 벽은 +Z 쪽에 있다. 서는 점은 벽면에서 몸 반지름만큼 떨어진 원점이고, 입구 안쪽 점은 벽 쪽으로 1m.
         private static readonly StageVector Floor = new StageVector(0f, 0f, 0f);
         private static readonly StageVector Duct = new StageVector(0f, DuctY, 1f);
         private static readonly StageVector Into = new StageVector(0f, 0f, 1f);
@@ -266,6 +266,23 @@ namespace Pawntom.Stage.Tests
             Assert.AreEqual(expected, VentTravelRule.TryScoreExit(feet, new StageVector(0f, DuctY, 0f), false, out _));
         }
 
+        [TestCase(1f)]
+        [TestCase(-1f)]
+        public void ExitScore_SameSpotInThinWall_PrefersMouthPlayerLooksAt(float lookZ)
+        {
+            // 두 입구의 덕트 안쪽 방향은 서로 반대다. 입구 A 는 +Z 가 안쪽이라 -Z 를 보면 A 로 나간다.
+            StageVector look = new StageVector(0f, -0.4f, lookZ);
+            float mouthA = VentTravelRule.ExitScore(0.1f, look, new StageVector(0f, 0f, 1f));
+            float mouthB = VentTravelRule.ExitScore(0.1f, look, new StageVector(0f, 0f, -1f));
+            Assert.AreEqual(lookZ < 0f, mouthA < mouthB);
+        }
+
+        [Test]
+        public void ExitScore_LookingStraightDown_KeepsDistance()
+        {
+            Assert.AreEqual(0.4f, VentTravelRule.ExitScore(0.4f, new StageVector(0f, -1f, 0f), new StageVector(0f, 0f, 1f)), 0.0001f);
+        }
+
         [Test]
         public void TryScoreExit_FromFloorBelow_Misses()
         {
@@ -307,7 +324,7 @@ namespace Pawntom.Stage.Tests
             {
                 StageVector point = VentTravelRule.Evaluate(from, from, Duct, i / 100f);
 
-                // 덕트 바닥보다 0.3m 넘게 낮은 동안에는 몸(반지름 0.4m)이 통로 앞면을 파고들지 않는다.
+                // 덕트 바닥보다 0.3m 넘게 낮은 동안에는 몸(반지름 0.4m)이 벽면을 파고들지 않는다.
                 if (point.Y < DuctY - 0.3f)
                 {
                     Assert.Less(point.Z, 0.05f, "진행 " + i);

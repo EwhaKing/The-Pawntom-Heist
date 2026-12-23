@@ -8,16 +8,16 @@ namespace Pawntom.Stage
         /// <summary>덕트와 무관(평소 이동).</summary>
         None = 0,
 
-        /// <summary>벽 통로 꼭대기에서 덕트 입구로 기어 들어가는 중.</summary>
+        /// <summary>입구 아래 벽 꼭대기에서 덕트 입구로 기어 들어가는 중.</summary>
         Climbing = 1,
 
         /// <summary>덕트 안. 낮은 자세로 기어 다니며 점프·파쿠르는 막는다.</summary>
         InDuct = 2,
 
-        /// <summary>덕트 입구에서 벽 통로로 몸을 내리는 중. 끝나면 벽에 매달린 상태가 된다.</summary>
+        /// <summary>덕트 입구에서 벽 쪽으로 몸을 내리는 중. 끝나면 벽에 매달린 상태가 된다.</summary>
         Dropping = 3,
 
-        /// <summary>바닥에서 벽 통로로 뛰어 붙는 중. 끝나면 벽에 매달린 상태가 된다.</summary>
+        /// <summary>바닥에서 벽으로 뛰어 붙는 중. 끝나면 벽에 매달린 상태가 된다.</summary>
         Mounting = 4,
     }
 
@@ -26,13 +26,13 @@ namespace Pawntom.Stage
     {
         None = 0,
 
-        /// <summary>벽 통로 꼭대기에서 덕트로 들어간다. 키가 아니라 위로 계속 오르는 것으로 한다.</summary>
+        /// <summary>입구 아래 벽 꼭대기에서 덕트로 들어간다. 키가 아니라 위로 계속 오르는 것으로 한다.</summary>
         Enter = 1,
 
-        /// <summary>덕트에서 벽 통로로 내려간다.</summary>
+        /// <summary>덕트에서 입구 아래 벽으로 내려간다.</summary>
         Exit = 2,
 
-        /// <summary>바닥에서 벽 통로에 붙는다.</summary>
+        /// <summary>바닥에서 입구 아래 벽에 붙는다.</summary>
         Mount = 3,
     }
 
@@ -75,20 +75,20 @@ namespace Pawntom.Stage
 
     /// <summary>
     /// 천장 덕트 이동 규칙(엔진 비의존): 누름 판정, 그릴 선택 기준, 이동 경로, 도착 자리 후보.
-    /// 드나드는 순서는 "벽 통로에 붙기 → 벽타기(PlayerParkour)로 직접 오르기 → 입구로 기어 들어가기"이고 내려올 때는 그 반대다.
+    /// 드나드는 순서는 "벽에 붙기 → 벽타기(PlayerParkour)로 직접 오르기 → 입구로 기어 들어가기"이고 내려올 때는 그 반대다.
     /// 이 규칙이 몸을 옮기는 것은 붙는 순간과 입구를 넘는 순간뿐이다.
     /// 안내 표시(PlayerInteraction)와 틱 판정(PlayerController)이 같은 함수를 쓴다.
     /// </summary>
     public static class VentTravelRule
     {
-        /// <summary>통로 앞 서는 점에서 벽 쪽·옆으로 이 거리(m) 안이어야 붙는다. 팔을 뻗어 뛰어 붙을 만한 거리다.</summary>
+        /// <summary>벽 앞 서는 점에서 벽 쪽·옆으로 이 거리(m) 안이어야 붙는다. 팔을 뻗어 뛰어 붙을 만한 거리다.</summary>
         public const float MountReach = 0.9f;
         public const float MountHalfWidth = 0.8f;
 
         /// <summary>서는 점과 발 높이 차이 허용(m). 다른 층·높은 상자 위에서는 붙지 못한다.</summary>
         public const float MountHeightTolerance = 1f;
 
-        /// <summary>통로를 이 각도(도, 수평) 안으로 마주 보고 있어야 붙는다. PlayerParkour 의 벽 잡기와 같은 기준.</summary>
+        /// <summary>벽을 이 각도(도, 수평) 안으로 마주 보고 있어야 붙는다. PlayerParkour 의 벽 잡기와 같은 기준.</summary>
         public const float MountMaxAngle = 55f;
 
         /// <summary>붙으면서 바닥에서 뛰어오르는 높이(m). 바로 바닥에 닿아 풀리지 않게 한다.</summary>
@@ -96,13 +96,13 @@ namespace Pawntom.Stage
 
         public const float MountSeconds = 0.3f;
 
-        /// <summary>붙는 자리의 좌우 여유(m). 통로 폭(1.2m) 안에 손발이 걸리게 가운데 쪽으로만 조금 모은다.</summary>
+        /// <summary>붙는 자리의 좌우 여유(m). 입구 폭(1.1m) 안에 손발이 걸리게 가운데 쪽으로만 조금 모은다.</summary>
         public const float MountSideSlack = 0.2f;
 
         /// <summary>덕트 바닥에서 이만큼(m) 아래까지 오르면 손이 입구에 닿아 기어 들어간다.</summary>
         public const float MouthReach = 1.1f;
 
-        /// <summary>벽 통로 중심선에서 이만큼(m) 안에 매달려 있어야 입구로 들어간다.</summary>
+        /// <summary>입구 중심선에서 이만큼(m) 안에 매달려 있어야 입구로 들어간다.</summary>
         public const float MouthHalfWidth = 0.6f;
 
         /// <summary>덕트에서 나와 매달리는 자리의 깊이(m, 덕트 바닥 기준). 입구에 다시 닿지 않게 <see cref="MouthReach"/> 보다 크다.</summary>
@@ -115,6 +115,9 @@ namespace Pawntom.Stage
 
         /// <summary>덕트 바닥에서 이만큼(m) 벗어나면 덕트를 떠난 것으로 본다(텔레포트 등).</summary>
         public const float LeftDuctHeight = 1f;
+
+        /// <summary>얇은 벽을 지나는 짧은 덕트에서는 양쪽 입구가 거의 같은 자리다. 이 거리(m)만큼은 바라보는 쪽 입구를 더 가깝게 본다.</summary>
+        public const float ExitLookBias = 0.6f;
 
         /// <summary>느슨한 판정에 더하는 여유(m, 도).</summary>
         public const float LooseMeters = 0.15f;
@@ -136,7 +139,7 @@ namespace Pawntom.Stage
         }
 
         /// <summary>
-        /// 덕트 입구를 넘는 중이거나 덕트 안에 있다(벽 통로를 타는 동안은 아니다). 이 동안에는 바닥의 적이 물지 못하고 아이템도 버릴 수 없다.
+        /// 덕트 입구를 넘는 중이거나 덕트 안에 있다(입구 아래 벽을 타는 동안은 아니다). 이 동안에는 바닥의 적이 물지 못하고 아이템도 버릴 수 없다.
         /// 물기 판정은 수평 거리와 발 높이만 보므로 덕트 바닥 너머의 대상을 가려내지 못한다.
         /// 덕트에 버린 열쇠는 덕트를 탈 수 있는 캐릭터(기획: 카오스 삼색)만 되찾을 수 있어, 그 플레이어가 죽으면 금고를 열 수 없게 된다.
         /// </summary>
@@ -195,10 +198,10 @@ namespace Pawntom.Stage
 
         // ───────── 대상 선택 ─────────
 
-        /// <summary>바닥에서 이 통로에 붙을 수 있는가. 점수는 수평 거리(작을수록 좋다).</summary>
+        /// <summary>바닥에서 이 벽에 붙을 수 있는가. 점수는 수평 거리(작을수록 좋다).</summary>
         /// <param name="look">시선 방향. 수평 성분만 본다.</param>
-        /// <param name="floorPoint">통로 바로 앞 바닥의 서는 점.</param>
-        /// <param name="into">통로에서 벽 쪽을 가리키는 수평 단위 벡터.</param>
+        /// <param name="floorPoint">벽 바로 앞 바닥의 서는 점.</param>
+        /// <param name="into">방에서 벽 쪽을 가리키는 수평 단위 벡터.</param>
         /// <param name="loose">
         /// true 면 조금 넓게 본다. 화면 쪽이 "곧 환풍구가 될 수 있는 누름"을 다른 상호작용에 쓰지 않으려고 묻는다.
         /// </param>
@@ -222,7 +225,7 @@ namespace Pawntom.Stage
             return true;
         }
 
-        /// <summary>통로에 매달린 몸이 입구에 손이 닿는 높이까지 올라왔는가.</summary>
+        /// <summary>벽에 매달린 몸이 입구에 손이 닿는 높이까지 올라왔는가.</summary>
         public static bool IsAtMouth(StageVector feet, StageVector floorPoint, StageVector ductPoint, StageVector into)
         {
             Split(feet, floorPoint, into, out float ahead, out float side);
@@ -260,9 +263,21 @@ namespace Pawntom.Stage
             return true;
         }
 
+        /// <summary>
+        /// 내려갈 입구를 고르는 점수(작을수록 좋다). 둘 다 닿으면 바라보는 쪽 입구로 나간다.
+        /// </summary>
+        /// <param name="distance"><see cref="TryScoreExit"/> 의 수평 거리.</param>
+        /// <param name="into">그 입구에서 덕트 안쪽을 가리키는 수평 단위 벡터.</param>
+        public static float ExitScore(float distance, StageVector look, StageVector into)
+        {
+            float length = (float)Math.Sqrt(look.X * look.X + look.Z * look.Z);
+            float outward = length > 0.0001f ? -(look.X * into.X + look.Z * into.Z) / length : 0f;
+            return distance - ExitLookBias * outward;
+        }
+
         // ───────── 이동 경로 ─────────
 
-        // 구간 비율: 통로 앞 세로축으로 모이기 → 오르내리기 → 도착 자리로 벗어나기. 조금씩 겹쳐 끊겨 보이지 않게 한다.
+        // 구간 비율: 벽 앞 세로축으로 모이기 → 오르내리기 → 도착 자리로 벗어나기. 조금씩 겹쳐 끊겨 보이지 않게 한다.
         private const float GatherEnd = 0.3f;
         private const float VerticalStart = 0.2f;
         private const float VerticalEnd = 0.8f;
@@ -275,7 +290,7 @@ namespace Pawntom.Stage
         }
 
         /// <summary>
-        /// 입구를 넘는 동안 진행도 <paramref name="t"/> 의 위치. 통로 앞 세로축(<paramref name="axis"/> 의 X·Z)에 있는 동안에만
+        /// 입구를 넘는 동안 진행도 <paramref name="t"/> 의 위치. 벽 앞 세로축(<paramref name="axis"/> 의 X·Z)에 있는 동안에만
         /// 높이가 크게 바뀌어 덕트 바닥을 뚫고 지나가지 않는다.
         /// </summary>
         public static StageVector Evaluate(StageVector from, StageVector axis, StageVector to, float t)
@@ -290,7 +305,7 @@ namespace Pawntom.Stage
             return new StageVector(x, Lerp(from.Y, to.Y, vertical), z);
         }
 
-        /// <summary>바닥에서 통로로 뛰어 붙는 경로. 짧은 거리라 곧게 간다.</summary>
+        /// <summary>바닥에서 벽으로 뛰어 붙는 경로. 짧은 거리라 곧게 간다.</summary>
         public static StageVector EvaluateMount(StageVector from, StageVector to, float t)
         {
             float k = Smooth(t);

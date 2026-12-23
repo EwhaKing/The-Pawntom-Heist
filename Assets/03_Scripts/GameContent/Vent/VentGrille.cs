@@ -3,16 +3,16 @@ using Pawntom.Stage;
 using UnityEngine;
 
 /// <summary>
-/// 천장 덕트의 벽 쪽 출입구(그릴)와 그 아래 벽 통로. 탈 수 있는 캐릭터(<see cref="CanPlayerRide"/>)가 통로 앞에서 상호작용하면
-/// 통로에 매달리고, 벽타기(<see cref="PlayerParkour"/>)로 입구까지 직접 올라가면 덕트로 기어 들어간다.
-/// 덕트 안 입구에서 상호작용하면 통로에 매달린 채 나와 같은 방법으로 내려온다.
+/// 천장 덕트의 벽 쪽 출입구(그릴)와 그 아래 벽. 탈 수 있는 캐릭터(<see cref="CanPlayerRide"/>)가 벽 앞에서 상호작용하면
+/// 벽을 짚고 매달리고, 벽타기(<see cref="PlayerParkour"/>)로 입구까지 직접 올라가면 덕트로 기어 들어간다.
+/// 덕트 안 입구에서 상호작용하면 벽에 매달린 채 나와 같은 방법으로 내려온다.
 /// <para>
 /// 씬에 고정된 위치 정보일 뿐이다. 네트워크 오브젝트가 아니고 상태도 없다. 출입 판정과 이동은
 /// <see cref="PlayerController"/> 가 네트워크 입력의 Interact 로 틱 안에서 하고, 대상은 각 피어가 자기 시뮬레이션 위치로
 /// 직접 고른다(클라이언트가 그릴 번호를 보내지 않는다).
 /// </para>
-/// 오브젝트의 앞(Z)은 통로에서 벽 쪽(덕트가 뻗은 방향)이다. 벽에 붙는 방향과 도착 자리 찾기에 쓴다.
-/// 통로의 충돌체는 <see cref="VentDuct"/> 밖에 둔다. 덕트 자신은 탈 수 없는 면으로 본다(PlayerParkour).
+/// 오브젝트의 앞(Z)은 방에서 벽 쪽(덕트가 뻗은 방향)이다. 벽에 붙는 방향과 도착 자리 찾기에 쓴다.
+/// 오르는 면은 방의 벽 그대로다. 덕트 자신은 탈 수 없는 면으로 본다(PlayerParkour).
 /// </summary>
 [DisallowMultipleComponent]
 [AddComponentMenu("Pawntom/Gameplay/Vent Grille")]
@@ -27,7 +27,7 @@ public sealed class VentGrille : MonoBehaviour
     [Tooltip("이 그릴이 달린 덕트. 비우면 부모에서 찾는다")]
     [SerializeField] private VentDuct _duct;
 
-    [Tooltip("벽 통로 바로 앞 바닥의 서는 점(바닥 표면 높이). 매달린 몸의 세로축이기도 하다")]
+    [Tooltip("입구 아래 벽 바로 앞 바닥의 서는 점(바닥 표면 높이). 매달린 몸의 세로축이기도 하다")]
     [SerializeField] private Transform _floorPoint;
 
     [Tooltip("입구 바로 안쪽 덕트 바닥의 점(덕트 바닥 표면 높이)")]
@@ -93,7 +93,7 @@ public sealed class VentGrille : MonoBehaviour
         get { return LevelLayoutIds.Yaw(transform); }
     }
 
-    /// <summary>통로에서 벽 쪽을 가리키는 수평 단위 벡터.</summary>
+    /// <summary>방에서 벽 쪽을 가리키는 수평 단위 벡터.</summary>
     public Vector3 Into
     {
         get { return Quaternion.Euler(0f, Yaw, 0f) * Vector3.forward; }
@@ -160,6 +160,8 @@ public sealed class VentGrille : MonoBehaviour
             // 덕트 안(내려가기)이 먼저다. 덕트와 방 바닥은 높이가 달라 한 자세에서 둘 다 되는 일은 없다.
             if (VentTravelRule.TryScoreExit(feetPoint, LevelLayoutData.ToStage(grille.DuctPoint), loose, out float exitScore))
             {
+                exitScore = VentTravelRule.ExitScore(exitScore, lookDirection, LevelLayoutData.ToStage(grille.Into));
+
                 if (use != VentUse.Exit || exitScore < bestScore)
                 {
                     best = grille;
@@ -184,7 +186,7 @@ public sealed class VentGrille : MonoBehaviour
         return best;
     }
 
-    /// <summary>통로에 매달린 몸이 입구에 닿은 그릴. 없으면 null.</summary>
+    /// <summary>벽에 매달린 몸이 입구에 닿은 그릴. 없으면 null.</summary>
     public static VentGrille FindMouth(Vector3 feet)
     {
         StageVector feetPoint = LevelLayoutData.ToStage(feet);

@@ -179,7 +179,7 @@ namespace Pawntom.EnemyBridge
 
         /// <summary>
         /// 이동 상태 재생 배율 = 지금 속도 ÷ 지금 블렌드(Walk↔Run)가 1배속일 때 나아가는 속도.
-        /// K-9 기준 순찰 속도면 Walk 2.4배, 추격 속도면 Run 3.3배 — 다리 움직임이 실제 이동과 맞는다.
+        /// K-9 기준 순찰 속도면 Walk 1.9배, 추격 속도면 Run 2.9배 — 다리 움직임이 실제 이동과 맞는다.
         /// </summary>
         private float MoveAnimationSpeed(float locomotion)
         {

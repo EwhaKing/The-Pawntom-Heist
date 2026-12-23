@@ -213,7 +213,7 @@ public class PlayerController : NetworkBehaviour
             return;
         }
 
-        // 통로에 붙거나 덕트 입구를 넘는 중이면 이번 틱 이동을 환풍구가 맡는다. 입력이 한 틱 빠져도 멈추지 않게 입력보다 먼저 진행한다.
+        // 벽에 붙거나 덕트 입구를 넘는 중이면 이번 틱 이동을 환풍구가 맡는다. 입력이 한 틱 빠져도 멈추지 않게 입력보다 먼저 진행한다.
         bool ventRiding = TickVentRide();
         _ventTraveler.SetCrawling(VentTravelRule.IsCrawling(VentState));
         _ventTraveler.SetEnemyBodiesIgnored(VentState == VentPhase.InDuct);
@@ -242,7 +242,7 @@ public class PlayerController : NetworkBehaviour
             return;
         }
 
-        // 벽 통로를 다 올라와 입구에 닿으면 계속 오르는 것만으로 기어 들어간다.
+        // 입구 아래 벽을 다 올라와 입구에 닿으면 계속 오르는 것만으로 기어 들어간다.
         if (input.Move.y > VentClimbInput && _parkour != null && _parkour.Mode == ParkourMode.WallCling)
         {
             VentGrille mouth = VentGrille.FindMouth(transform.position);
@@ -374,7 +374,7 @@ public class PlayerController : NetworkBehaviour
 
     [Networked] private VentPhase VentState { get; set; }
     [Networked] private Vector3 VentFrom { get; set; }
-    [Networked] private Vector3 VentAxis { get; set; } // 벽 통로 앞의 세로축(X·Z 만 쓴다)
+    [Networked] private Vector3 VentAxis { get; set; } // 입구 아래 벽 앞의 세로축(X·Z 만 쓴다)
     [Networked] private Vector3 VentTo { get; set; }   // 덕트 안에 있는 동안에는 덕트 바닥 높이의 기준으로 남는다
     [Networked] private float VentYaw { get; set; }
     [Networked] private float VentElapsed { get; set; }
@@ -387,7 +387,7 @@ public class PlayerController : NetworkBehaviour
     private VentCrawlView _ventCrawlView;
     private float _eyeHeight = DefaultEyeHeight;
 
-    /// <summary>벽 통로에 뛰어 붙거나 덕트 입구를 넘는 중이다(다른 상호작용을 받지 않는다).</summary>
+    /// <summary>입구 아래 벽에 뛰어 붙거나 덕트 입구를 넘는 중이다(다른 상호작용을 받지 않는다).</summary>
     public bool IsVentRiding
     {
         get { return Object != null && Object.IsValid && VentTravelRule.IsRiding(VentState); }
@@ -590,7 +590,7 @@ public class PlayerController : NetworkBehaviour
         return true;
     }
 
-    /// <summary>사망: 입구를 넘던 몸이 공중에 멈추지 않게 통로 아래 바닥에 두고 상태를 지운다.</summary>
+    /// <summary>사망: 입구를 넘던 몸이 공중에 멈추지 않게 입구 아래 바닥에 두고 상태를 지운다.</summary>
     private void ResetVentState()
     {
         if (VentTravelRule.IsRiding(VentState))

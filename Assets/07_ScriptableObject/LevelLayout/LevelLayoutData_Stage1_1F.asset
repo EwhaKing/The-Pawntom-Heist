@@ -446,7 +446,7 @@ MonoBehaviour:
   - id: Vent_01
     position: {x: 38, y: 3.9, z: 4}
   - id: Vent_02
-    position: {x: -23.900002, y: 3.9, z: -50.675003}
+    position: {x: -24.046997, y: 3.9, z: -50.822}
   - id: Vent_03
     position: {x: -38, y: 3.9, z: 13}
   - id: Vent_04

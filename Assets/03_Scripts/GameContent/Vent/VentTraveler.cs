@@ -118,7 +118,7 @@ public sealed class VentTraveler
         }
     }
 
-    /// <summary>통로 앞 서는 점까지 벽·문이 가리지 않는가(눈높이로 잰다). 사람·적은 가림이 아니다.</summary>
+    /// <summary>벽 앞 서는 점까지 벽·문이 가리지 않는가(눈높이로 잰다). 사람·적은 가림이 아니다.</summary>
     public bool HasClearPath(Vector3 eye, VentGrille grille)
     {
         Vector3 floor = grille.FloorPoint;
@@ -127,7 +127,7 @@ public sealed class VentTraveler
         return distance < MinDistance || !IsPathBlocked(eye, delta / distance, distance, null);
     }
 
-    /// <summary>벽 통로의 이 자리(피벗)에 선 키로 매달릴 수 있는가. 다른 플레이어가 매달려 있으면 안 된다.</summary>
+    /// <summary>입구 아래 벽의 이 자리(피벗)에 선 키로 매달릴 수 있는가. 다른 플레이어가 매달려 있으면 안 된다.</summary>
     public bool CanHangAt(Vector3 pivot)
     {
         return !IsOccupied(pivot, false);
