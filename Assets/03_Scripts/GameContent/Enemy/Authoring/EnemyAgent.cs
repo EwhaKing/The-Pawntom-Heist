@@ -32,6 +32,9 @@ namespace Pawntom.Enemy.Authoring
         [Tooltip("이 개체가 걸어갈 경로. 개체마다 서로 다른 경로를 지정한다")]
         [SerializeField] private PatrolRoute _patrolRoute;
 
+        // 그려 둔 경로 대신 반경으로 받은 순찰 지점(브루투스). 경로가 있으면 경로가 이긴다.
+        private List<Vector3> _areaWaypoints;
+
         [Header("감지 대상")]
         [Tooltip("비워 두면 씬에서 가장 먼저 활성화된 제공자를 쓴다")]
         [SerializeField] private SceneTargetProvider _targetProvider;
@@ -214,6 +217,20 @@ namespace Pawntom.Enemy.Authoring
         public void SetPatrolRoute(PatrolRoute route)
         {
             _patrolRoute = route;
+            _areaWaypoints = null;
+            ApplyPatrolRoute();
+        }
+
+        /// <summary>
+        /// 그려 둔 경로 없이 center 둘레 radius 안을 넓게 돌게 한다(브루투스, GAME_DESIGN §3.3).
+        /// 걸어갈 수 있는 지점만 골라 한 바퀴 도는 순서로 세우며, 판마다 길이 다르다.
+        /// radius 가 0 이거나 갈 곳이 없으면 제자리를 지킨다. 상태 권한(호스트)에서 스폰할 때 한 번만 부른다.
+        /// </summary>
+        public void SetPatrolArea(Vector3 center, float radius)
+        {
+            _patrolRoute = null;
+            _areaWaypoints = NavMeshPatrolArea.Build(
+                center, radius, new EnemyRandomSequence(Random.Range(1, int.MaxValue)), EnemySafeZone.Registry);
             ApplyPatrolRoute();
         }
 
@@ -557,7 +574,8 @@ namespace Pawntom.Enemy.Authoring
 
             if (_patrolRoute == null)
             {
-                _brain.SetPatrolRoute(null, false);
+                // 반경으로도 받지 않았으면 null 이고, 두뇌는 제자리를 지킨다.
+                _brain.SetPatrolRoute(_areaWaypoints, true);
                 return;
             }
 

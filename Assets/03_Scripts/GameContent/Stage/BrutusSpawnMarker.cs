@@ -12,12 +12,17 @@ public sealed class BrutusSpawnMarker : MonoBehaviour, ILevelLayoutSource
     [Tooltip("브루투스 스폰 Id. 비우면 GameObject 이름")]
     [SerializeField] private string _id;
 
-    [Tooltip("광역 순찰 반경(m)")]
+    [Tooltip("광역 순찰 반경(m). 나온 자리에서 이 안을 돌아다닌다. 0 이면 제자리를 지킨다")]
     [SerializeField, Min(0f)] private float _patrolRadius = 20f;
 
     public string Id
     {
         get { return LevelLayoutIds.Resolve(_id, this); }
+    }
+
+    public float PatrolRadius
+    {
+        get { return _patrolRadius; }
     }
 
     public void AppendTo(StageLayout layout)
