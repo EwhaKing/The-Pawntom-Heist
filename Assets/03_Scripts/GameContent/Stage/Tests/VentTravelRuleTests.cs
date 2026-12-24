@@ -410,6 +410,21 @@ namespace Pawntom.Stage.Tests
             }
         }
 
+        [TestCase(1f, 0)]
+        [TestCase(9f, 1)]
+        public void NearestMouth_InsideDuct_PicksCloserMouth(float z, int expected)
+        {
+            StageVector[] mouths = { new StageVector(0f, DuctY, 0f), new StageVector(0f, DuctY, 10f) };
+
+            Assert.AreEqual(expected, VentTravelRule.NearestMouth(new StageVector(0f, DuctY, z), mouths));
+        }
+
+        [Test]
+        public void NearestMouth_NoMouths_ReturnsMinusOne()
+        {
+            Assert.AreEqual(-1, VentTravelRule.NearestMouth(default, Array.Empty<StageVector>()));
+        }
+
         [TestCase(1, 1f)]
         [TestCase(2, -1f)]
         public void LandingOffset_NearestAlternatives_RunAlongDuct(int index, float expectedZ)

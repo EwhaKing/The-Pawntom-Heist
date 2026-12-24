@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Pawntom.Stage
 {
@@ -345,6 +346,30 @@ namespace Pawntom.Stage
             float dx = a.X - b.X;
             float dz = a.Z - b.Z;
             return (float)Math.Sqrt(dx * dx + dz * dz);
+        }
+
+        /// <summary>
+        /// 가장 가까운 입구의 번호. 하나도 없으면 -1. 덕트 안에서 나간(접속 종료) 사람의 소지품을 어느 입구 아래에 둘지 정한다.
+        /// </summary>
+        /// <param name="feet">덕트 안의 발 위치.</param>
+        /// <param name="ductPoints">입구마다 바로 안쪽 덕트 바닥의 점.</param>
+        public static int NearestMouth(StageVector feet, IReadOnlyList<StageVector> ductPoints)
+        {
+            int best = -1;
+            float bestSqr = float.MaxValue;
+
+            for (int i = 0; i < ductPoints.Count; i++)
+            {
+                float sqr = StageVector.SqrDistance(feet, ductPoints[i]);
+
+                if (sqr < bestSqr)
+                {
+                    best = i;
+                    bestSqr = sqr;
+                }
+            }
+
+            return best;
         }
 
         /// <summary>서는 점 기준의 앞(벽 쪽으로 남은 거리)·오른쪽 거리.</summary>

@@ -245,6 +245,7 @@ public class SpawnManager : MonoBehaviour
 
         if (spawnedPlayers.TryGetValue(player, out NetworkObject playerObject))
         {
+            DropBelongings(runner, playerObject);
             runner.Despawn(playerObject);
             spawnedPlayers.Remove(player);
         }
@@ -253,6 +254,19 @@ public class SpawnManager : MonoBehaviour
         _playerSlots.Release(player.PlayerId);
 
         Debug.Log($"[SpawnManager] Player Despawn : {player}");
+    }
+
+    // 나간 사람이 든 캣닢·열쇠가 함께 사라지면 스테이지를 끝낼 수 없다. 지우기 전에 현장에 내려놓는다.
+    // 세션이 끝나는 중이거나 결과가 정해진 뒤에는 새 오브젝트를 만들지 않는다.
+    private static void DropBelongings(NetworkRunner runner, NetworkObject playerObject)
+    {
+        if (playerObject == null || runner.IsShutdown || RuleManager.IsStageResultLocked)
+            return;
+
+        InventoryManager inventory = playerObject.GetComponent<InventoryManager>();
+
+        if (inventory != null)
+            inventory.DropAllOnLeave();
     }
 
     private IReadOnlyList<Transform> ResolvePlayerSpawnPoints(StageSpawnMode mode, StageNetworkState stage)

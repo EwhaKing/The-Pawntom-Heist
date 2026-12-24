@@ -205,6 +205,22 @@ public sealed class VentGrille : MonoBehaviour
         return null;
     }
 
+    /// <summary>덕트 안 위치에서 가장 가까운 그릴 아래 방 바닥의 점. 쓸 수 있는 그릴이 없으면 false.</summary>
+    public static bool TryGetNearestFloor(Vector3 insideDuct, out Vector3 floorPoint)
+    {
+        // 접속이 끊길 때 한 번 부르는 경로라 목록을 새로 만든다.
+        List<StageVector> mouths = new List<StageVector>(ActiveGrilles.Count);
+
+        for (int i = 0; i < ActiveGrilles.Count; i++)
+        {
+            mouths.Add(LevelLayoutData.ToStage(ActiveGrilles[i].DuctPoint));
+        }
+
+        int nearest = VentTravelRule.NearestMouth(LevelLayoutData.ToStage(insideDuct), mouths);
+        floorPoint = nearest >= 0 ? ActiveGrilles[nearest].FloorPoint : insideDuct;
+        return nearest >= 0;
+    }
+
     /// <summary>내 플레이어의 막힘 안내를 켜거나(그릴) 끈다(null). 같은 값이면 아무 일도 하지 않는다.</summary>
     public static void SetLocalBlocked(VentGrille grille)
     {
