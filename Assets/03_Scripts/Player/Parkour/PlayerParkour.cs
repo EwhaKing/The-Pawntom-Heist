@@ -399,12 +399,16 @@ public class PlayerParkour : NetworkBehaviour
 
         if (MoveLatched)
         {
-            if (move.sqrMagnitude < MoveReleaseThreshold * MoveReleaseThreshold)
+            // 잠그는 까닭은 붙으려고 누른 W 가 그대로 오르기가 되기 때문이다. 내려가려는 S 는 잠그지 않는다 —
+            // 막으면 S 를 누른 채 환풍구에서 나온 플레이어가 바닥에 닿을 때까지 몇 초를 벽에 걸려 있는다.
+            if (move.sqrMagnitude < MoveReleaseThreshold * MoveReleaseThreshold || move.y < -MoveReleaseThreshold)
             {
                 MoveLatched = false;
             }
-
-            move = Vector2.zero;
+            else
+            {
+                move = Vector2.zero;
+            }
         }
 
         Vector3 before = transform.position;
