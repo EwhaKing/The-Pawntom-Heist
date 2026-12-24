@@ -453,7 +453,7 @@ MonoBehaviour:
     position: {x: -44, y: 3.9, z: -57}
   _powerPanels:
   - id: node_southhall
-    position: {x: 7, y: 0, z: -80.53}
+    position: {x: 5.799999, y: 0, z: -71.08}
     unlockZoneId: Area_02
   - id: node_west
     position: {x: -34, y: 0, z: -37.550003}

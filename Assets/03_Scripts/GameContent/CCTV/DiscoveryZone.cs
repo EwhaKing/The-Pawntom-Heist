@@ -34,11 +34,13 @@ public class DiscoveryZone : MonoBehaviour
     private BoxCollider _zoneCollider;
     private bool hasDiscovered;
     private bool _warnedMissingArea;
+    private bool _hadArea;
 
     private void Awake()
     {
         _zoneCollider = GetComponent<BoxCollider>();
         _zoneCollider.isTrigger = true;
+        _hadArea = targetArea != null;
     }
 
     private void Update()
@@ -50,7 +52,8 @@ public class DiscoveryZone : MonoBehaviour
 
         if (targetArea == null)
         {
-            if (!_warnedMissingArea)
+            // 맵을 떠날 때는 구역(NetworkObject)이 이 오브젝트보다 먼저 사라진다. 그때는 빠뜨린 연결이 아니다.
+            if (!_warnedMissingArea && !_hadArea)
             {
                 _warnedMissingArea = true;
                 Debug.LogWarning($"[DiscoveryZone] Target Area가 연결되지 않았습니다: {gameObject.name}");

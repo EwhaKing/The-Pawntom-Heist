@@ -208,9 +208,26 @@ public class RuntimeUIFactory
             return;
         }
 
+        // 이미 구운 글자만 넘기면 TMP 는 "하나도 못 넣었다"고 답하며 전부를 없는 글자로 돌려준다.
+        // 새 글자만 골라 넘긴다 — 그러지 않으면 두 번째 판부터 시작할 때마다 거짓 경고가 나온다.
+        System.Text.StringBuilder fresh = new System.Text.StringBuilder(characters.Length);
+
+        for (int i = 0; i < characters.Length; i++)
+        {
+            if (!_runtimeFont.HasCharacter(characters[i]))
+            {
+                fresh.Append(characters[i]);
+            }
+        }
+
+        if (fresh.Length == 0)
+        {
+            return;
+        }
+
         string missing;
 
-        if (!_runtimeFont.TryAddCharacters(characters, out missing) && !string.IsNullOrEmpty(missing))
+        if (!_runtimeFont.TryAddCharacters(fresh.ToString(), out missing) && !string.IsNullOrEmpty(missing))
         {
             Debug.LogWarning(_logTag + " 원본 폰트에 없는 글자: " + missing);
         }
