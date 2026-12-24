@@ -3996,6 +3996,10 @@ PrefabInstance:
       value: 333426874
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -10168,6 +10172,10 @@ PrefabInstance:
       value: 2169118825
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -16119,6 +16127,10 @@ PrefabInstance:
       value: 2527684034
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -16907,6 +16919,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 1801354484
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -21050,6 +21066,10 @@ PrefabInstance:
       value: 921853617
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -21687,6 +21707,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 3775279446
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -32493,6 +32517,10 @@ PrefabInstance:
       value: 2779910778
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -35880,6 +35908,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 1773594737
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -45671,6 +45703,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 672919991
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -66140,6 +66176,10 @@ PrefabInstance:
       value: 1967588264
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -78050,6 +78090,10 @@ PrefabInstance:
       value: 1122383566
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -84701,6 +84745,10 @@ PrefabInstance:
       value: 4248438034
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -86749,6 +86797,10 @@ PrefabInstance:
       value: 3065654733
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -86907,6 +86959,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 2874678869
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -87075,6 +87131,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 4255763795
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -88666,6 +88726,10 @@ PrefabInstance:
       value: 2761844363
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -89752,6 +89816,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 685059630
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -103863,6 +103931,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 3080498160
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -119679,6 +119751,10 @@ PrefabInstance:
       value: 2112892910
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -120403,6 +120479,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 3588948910
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -123382,6 +123462,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 4113834358
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -144312,6 +144396,10 @@ PrefabInstance:
       value: 1026717019
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -149075,6 +149163,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 2037539457
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -187469,6 +187561,10 @@ PrefabInstance:
       value: 2496831559
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -213083,6 +213179,10 @@ PrefabInstance:
       value: 2254234346
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -215156,6 +215256,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 1849014649
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -223626,6 +223730,10 @@ PrefabInstance:
       value: 12187458
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -231355,6 +231463,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 1905671279
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
@@ -240441,6 +240553,10 @@ PrefabInstance:
       value: 1823125996
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -246278,6 +246394,10 @@ PrefabInstance:
       value: 944752330
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size
       value: 2
       objectReference: {fileID: 0}
@@ -250742,6 +250862,10 @@ PrefabInstance:
     - target: {fileID: 3617882897102608302, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: SortKey
       value: 4139076274
+      objectReference: {fileID: 0}
+    - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
+      propertyPath: worldTintStrength
+      value: 0.16
       objectReference: {fileID: 0}
     - target: {fileID: 4140710828626687183, guid: fa1e1c1eb1ce46744bd901aa1ac401aa, type: 3}
       propertyPath: actualWallRenderers.Array.size

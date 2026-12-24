@@ -640,9 +640,11 @@ public class ControllableWall : NetworkBehaviour
         }
 
         // 1) 닫힌 실제 벽에 상태색을 섞는다. 원래 색(재질)은 건드리지 않고 인스턴스별 값만 바꾼다.
+        //    미닫이문은 열리는 동안에도 문짝이 보이므로 닫혀 있을 때의 색을 유지한다. 열림 표시는 램프와 문턱 띠가 한다.
         if (actualWallRenderers != null && worldTintStrength > 0f)
         {
-            Color tint = Color.Lerp(Color.white, state, worldTintStrength);
+            Color panel = _slidingDoor != null ? StateColor(unlocked, false) : state;
+            Color tint = Color.Lerp(Color.white, panel, worldTintStrength);
 
             for (int i = 0; i < actualWallRenderers.Length; i++)
             {
@@ -686,6 +688,26 @@ public class ControllableWall : NetworkBehaviour
         }
     }
 
+    /// <summary>
+    /// 문 크기를 재는 기준. 루트가 곧 문짝인 격벽도 있고, 루트는 1m 크기로 두고 자식 문짝(Panel)만 늘린 문도 있다.
+    /// 뒤쪽을 루트로 재면 띠가 1m 짜리로 바닥 밑에 묻혀 보이지 않는다.
+    /// </summary>
+    private Transform PanelTransform()
+    {
+        if (actualWallColliders != null && GetComponent<Collider>() == null)
+        {
+            for (int i = 0; i < actualWallColliders.Length; i++)
+            {
+                if (actualWallColliders[i] != null)
+                {
+                    return actualWallColliders[i].transform;
+                }
+            }
+        }
+
+        return transform;
+    }
+
     // 벽의 자식으로 두지 않는다 — Awake 의 자식 Renderer 자동 탐색에 섞이면 벽이 열릴 때 같이 사라진다.
     private void EnsureIndicators()
     {
@@ -694,13 +716,14 @@ public class ControllableWall : NetworkBehaviour
             return;
         }
 
-        Vector3 lossy = transform.lossyScale;
+        Transform panel = PanelTransform();
+        Vector3 lossy = panel.lossyScale;
         bool alongZ = lossy.z >= lossy.x;
         float length = alongZ ? lossy.z : lossy.x;
         float thickness = alongZ ? lossy.x : lossy.z;
 
         GameObject root = new GameObject("GateIndicators_" + gameObject.name);
-        root.transform.SetPositionAndRotation(transform.position, transform.rotation);
+        root.transform.SetPositionAndRotation(panel.position, panel.rotation);
         _indicatorRoot = root.transform;
 
         // 바닥 문턱 띠: 문이 열려 벽이 사라져도 어디가 격벽인지, 어떤 상태인지 남는다.
