@@ -354,7 +354,7 @@ namespace Pawntom.Enemy.Authoring
             }
 
             // 회피 우선순위가 모두 같으면(기본 50) 마주친 두 마리가 서로 양보하지 못해 겹친다.
-            // 개체마다 다른 값을 줘 한쪽이 비켜 가게 한다(낮을수록 우선 — 30~68 사이에서 겹치지 않게 분산).
+            // 개체마다 다른 값을 줘 한쪽이 비켜 가게 한다. 지금 켜져 있는 다른 적들이 쓰지 않는 값을 고른다.
             if (_navMeshAgent == null)
             {
                 _navMeshAgent = GetComponent<NavMeshAgent>();
@@ -362,9 +362,23 @@ namespace Pawntom.Enemy.Authoring
 
             if (_navMeshAgent != null)
             {
-                _navMeshAgent.avoidancePriority = 30 + (ActiveAgents.IndexOf(this) * 13) % 39;
+                UsedPriorities.Clear();
+
+                for (int i = 0; i < ActiveAgents.Count; i++)
+                {
+                    EnemyAgent other = ActiveAgents[i];
+
+                    if (other != null && other != this && other._navMeshAgent != null)
+                    {
+                        UsedPriorities.Add(other._navMeshAgent.avoidancePriority);
+                    }
+                }
+
+                _navMeshAgent.avoidancePriority = EnemyAvoidancePriority.Pick(UsedPriorities);
             }
         }
+
+        private static readonly List<int> UsedPriorities = new List<int>(8);
 
         /// <summary>
         /// 이 좌표가 지금 플레이어(감지 대상)가 서 있는 곳인가. 추격 목적지일 때만 멈춤 거리를 쓰기 위한 판정(할당 없음).
