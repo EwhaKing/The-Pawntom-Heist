@@ -46,11 +46,6 @@ namespace Pawntom.Enemy.Core
             _verticalTolerance = Mathf.Max(0f, verticalTolerance);
         }
 
-        public float CooldownRemaining
-        {
-            get { return _cooldownRemaining; }
-        }
-
         /// <summary>가장 최근에 문 적이 <c>attackers</c> 목록에서 몇 번째였는지. 아직 문 적이 없으면 -1.</summary>
         public int LastAttackerIndex
         {

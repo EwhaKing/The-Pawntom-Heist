@@ -66,31 +66,6 @@ namespace Pawntom.Enemy.Core
         public bool HasContact;
         public Vector3 ContactPosition;
 
-        /// <summary>단서가 하나라도 있는가.</summary>
-        public bool HasAny
-        {
-            get { return HasTrace || HasSight || HasContact; }
-        }
-
-        /// <summary>우선순위가 가장 높은 단서 좌표(접촉 &gt; 시야 &gt; 흔적).</summary>
-        public Vector3 BestPosition
-        {
-            get
-            {
-                if (HasContact)
-                {
-                    return ContactPosition;
-                }
-
-                if (HasSight)
-                {
-                    return SightPosition;
-                }
-
-                return TracePosition;
-            }
-        }
-
         public void Clear()
         {
             HasTrace = false;
