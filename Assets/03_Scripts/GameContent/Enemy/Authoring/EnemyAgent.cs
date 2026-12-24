@@ -205,6 +205,7 @@ namespace Pawntom.Enemy.Authoring
                     }
 
                     _navMeshAgent.Warp(start);
+                    Teleported?.Invoke(transform.rotation);
                 }
             }
 
@@ -307,6 +308,9 @@ namespace Pawntom.Enemy.Authoring
             _brain.SetRandom(new EnemyRandomSequence(Random.Range(1, int.MaxValue)));
         }
 
+        /// <summary>걸어서가 아니라 바로 옮겨졌다(새로 바라보는 쪽). 몸을 따로 옮기는 쪽(네트워크 어댑터)이 맞춰 따라간다.</summary>
+        public event System.Action<Quaternion> Teleported;
+
         /// <summary>단계 재시도처럼 외부에서 위치를 복원할 때 추격 기억과 경로도 새로 시작합니다.</summary>
         public void ResetAfterTeleport(Vector3 position, Quaternion rotation)
         {
@@ -321,6 +325,7 @@ namespace Pawntom.Enemy.Authoring
             }
             else transform.position = position;
             transform.rotation = rotation;
+            Teleported?.Invoke(rotation);
             _stun.Clear();
             SetMotionHeld(false);
 

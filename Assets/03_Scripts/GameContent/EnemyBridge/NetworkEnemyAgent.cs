@@ -104,6 +104,7 @@ namespace Pawntom.EnemyBridge
             if (HasStateAuthority)
             {
                 WarpToSpawnPosition();
+                TakeOverPose();
                 return;
             }
 
@@ -151,6 +152,8 @@ namespace Pawntom.EnemyBridge
                 return;
             }
 
+            RestoreTickPose();
+
             // 대사·연출이 떠 있는 동안은 두뇌도 이동도 멈춘다. 두뇌만 안 돌리면 NavMeshAgent 가 목적지를 향해 계속 걷는다.
             if (GameWorldPause.IsPaused)
             {
@@ -164,6 +167,7 @@ namespace Pawntom.EnemyBridge
             SetMotionFrozen(EnemyActionGate.ShouldHoldMotion(false, _agent.IsStunned));
 
             _agent.Tick(Runner.DeltaTime);
+            AdvanceTickPose(Runner.DeltaTime);
             ReplicatedState = _agent.State;
             ReplicatedStunned = _agent.IsStunned;
 
@@ -172,6 +176,72 @@ namespace Pawntom.EnemyBridge
                 ReplicatedNoticeCount = _agent.Brain.TraceNoticeCount;
                 ReplicatedSpotCount = _agent.Brain.SpotNoticeCount;
             }
+        }
+
+        // ── 권한자의 몸 ──
+        // NavMeshAgent 는 프레임마다 나아가고, NetworkTransform 은 틱 사이의 프레임마다 화면용 보간 좌표를 트랜스폼에 써넣는다.
+        // 에이전트에게 트랜스폼을 맡기면 그 보간 좌표에서 다시 출발하므로, 프레임이 틱(초당 64)보다 많을수록 실제 속도가 떨어졌다
+        // (설정 2m/s 가 120FPS 에서 1.1, 240FPS 에서 0.6). 그래서 에이전트는 계산만 하고, 몸은 틱마다 여기서 옮긴다.
+        private bool _drivesPose;
+        private Vector3 _tickPosition;
+        private Quaternion _tickRotation;
+
+        private void TakeOverPose()
+        {
+            if (_agent == null || _navMeshAgent == null || !_navMeshAgent.enabled || !_navMeshAgent.isOnNavMesh)
+            {
+                return;
+            }
+
+            _navMeshAgent.updatePosition = false;
+            _tickPosition = _navMeshAgent.nextPosition; // 몸 높이(baseOffset)가 이미 들어 있다
+            _tickRotation = transform.rotation;
+            _drivesPose = true;
+            _agent.Teleported += AdoptPose;
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (_drivesPose && _agent != null)
+            {
+                _agent.Teleported -= AdoptPose;
+            }
+
+            _drivesPose = false;
+        }
+
+        private void AdoptPose(Quaternion rotation)
+        {
+            _tickPosition = _navMeshAgent.nextPosition;
+            _tickRotation = rotation;
+            transform.SetPositionAndRotation(_tickPosition, _tickRotation);
+        }
+
+        /// <summary>화면용으로 보간된 좌표가 아니라 지난 틱의 좌표에서 이어 간다. 두뇌의 감지·거리도 이 좌표로 잰다.</summary>
+        private void RestoreTickPose()
+        {
+            if (_drivesPose)
+            {
+                transform.SetPositionAndRotation(_tickPosition, _tickRotation);
+            }
+        }
+
+        private void AdvanceTickPose(float deltaTime)
+        {
+            if (!_drivesPose || !_navMeshAgent.enabled || !_navMeshAgent.isOnNavMesh)
+            {
+                return;
+            }
+
+            Vector3 velocity = _navMeshAgent.velocity;
+            _tickPosition = EnemyTickMotion.Advance(_tickPosition, _navMeshAgent.nextPosition, velocity, deltaTime);
+
+            // 에이전트에게 회전이 맡겨져 있으면 나아가는 쪽으로 돌리고, 조준·두리번 중이면 두뇌가 방금 돌려 놓은 그대로 둔다.
+            _tickRotation = _navMeshAgent.updateRotation
+                ? EnemyTickMotion.Turn(_tickRotation, velocity, _navMeshAgent.angularSpeed, deltaTime)
+                : transform.rotation;
+
+            transform.SetPositionAndRotation(_tickPosition, _tickRotation);
         }
 
         // 플레이어를 직접 발견한 횟수(빨간 느낌표용).
