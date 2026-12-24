@@ -32,6 +32,12 @@ namespace Pawntom.EnemyBridge
         private readonly List<Transform> _hopTargets = new List<Transform>(4);
         private readonly List<Vector3> _hopBase = new List<Vector3>(4);
 
+        // 모델 높이를 매 프레임 정하는 뷰. 있으면 모델은 이 뷰를 통해 올리고, 나머지 자식만 직접 올린다.
+        private EnemyAnimationView _view;
+
+        // 머리 높이를 재는 렌더러. 연출을 시작할 때 한 번 모아 두고 매 프레임 다시 찾지 않는다.
+        private readonly List<Renderer> _renderers = new List<Renderer>(8);
+
         private int _lastCount = -1;
         private int _lastSpot;
         private Color _currentColor = new Color(1f, 0.82f, 0.18f, 1f);
@@ -41,6 +47,7 @@ namespace Pawntom.EnemyBridge
         private void Awake()
         {
             _agent = GetComponent<NetworkEnemyAgent>();
+            _view = GetComponent<EnemyAnimationView>();
         }
 
         private void OnDisable()
@@ -106,6 +113,7 @@ namespace Pawntom.EnemyBridge
             _currentColor = color;
             EnsureMark();
             CacheHopTargets();
+            GetComponentsInChildren(true, _renderers);
             RestoreHop();
             _time = 0f;
             if (_markTransform != null)
@@ -188,6 +196,11 @@ namespace Pawntom.EnemyBridge
                 }
             }
 
+            if (_view != null)
+            {
+                _view.ExtraLift = lift;
+            }
+
             _hopApplied = true;
         }
 
@@ -206,10 +219,16 @@ namespace Pawntom.EnemyBridge
                 }
             }
 
+            if (_view != null)
+            {
+                _view.ExtraLift = 0f;
+            }
+
             _hopApplied = false;
         }
 
         // 렌더러를 가진 직계 자식을 올린다(자식이 없으면 깡충은 생략하고 느낌표만 띄운다).
+        // 뷰가 높이를 정하는 모델은 뺀다 — 여기서도 올리면 두 번 올라가거나 덮어써진다.
         private void CacheHopTargets()
         {
             if (_hopTargets.Count > 0)
@@ -217,11 +236,14 @@ namespace Pawntom.EnemyBridge
                 return;
             }
 
+            Transform viewModel = _view != null ? _view.ModelRoot : null;
+
             for (int i = 0; i < transform.childCount; i++)
             {
                 Transform child = transform.GetChild(i);
 
-                if (child == _markTransform || child.GetComponentInChildren<Renderer>(true) == null)
+                if (child == _markTransform || (viewModel != null && viewModel.IsChildOf(child)) ||
+                    child.GetComponentInChildren<Renderer>(true) == null)
                 {
                     continue;
                 }
@@ -234,15 +256,14 @@ namespace Pawntom.EnemyBridge
         // 보이는 모양의 가장 윗부분 바로 위.
         private Vector3 HeadPosition()
         {
-            Renderer[] renderers = GetComponentsInChildren<Renderer>();
             float top = transform.position.y;
             bool found = false;
 
-            for (int i = 0; i < renderers.Length; i++)
+            for (int i = 0; i < _renderers.Count; i++)
             {
-                Renderer renderer = renderers[i];
+                Renderer renderer = _renderers[i];
 
-                if (renderer == null || !renderer.enabled || (_markTransform != null && renderer.transform.IsChildOf(_markTransform)))
+                if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
                 {
                     continue;
                 }

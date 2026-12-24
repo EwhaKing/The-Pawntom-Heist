@@ -60,6 +60,18 @@ namespace Pawntom.EnemyBridge
         private float _attackCooldown;
         private bool _wasStunned;
 
+        /// <summary>
+        /// 바닥 보정 위에 더 올릴 높이(월드 m). 깡충 뛰기 같은 연출이 쓴다.
+        /// 모델 위치는 LateUpdate 에서 이 뷰가 정하므로, 다른 곳에서 직접 옮기면 같은 프레임에 덮어써진다.
+        /// </summary>
+        public float ExtraLift { get; set; }
+
+        /// <summary>이 뷰가 높이를 정하는 모델. 없으면 null.</summary>
+        public Transform ModelRoot
+        {
+            get { return modelRoot; }
+        }
+
         private Vector3 _modelHome;
         private float _soleLocalY;
         private float _groundOffset;
@@ -310,7 +322,7 @@ namespace Pawntom.EnemyBridge
 
             Transform parent = modelRoot.parent;
             float parentScale = parent != null ? Mathf.Max(0.0001f, parent.lossyScale.y) : 1f;
-            modelRoot.localPosition = _modelHome + Vector3.up * (_groundOffset / parentScale);
+            modelRoot.localPosition = _modelHome + Vector3.up * ((_groundOffset + ExtraLift) / parentScale);
         }
     }
 }
