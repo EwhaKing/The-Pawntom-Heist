@@ -53,8 +53,8 @@ namespace Pawntom.EnemyBridge
         private EnemyAgent _agent;
         private NetworkEnemyAgent _network;
         private PlayerLocomotionModel _model;
-        private float _walkSpeed;
-        private float _runSpeed;
+        private float _topSpeed;    // 가장 빠른 이동(추격). 순간이동한 프레임의 값이 튀지 않게 막는다
+        private float _shownSpeed;  // 재생 배율에 쓰는, 부드럽게 따라가는 실제 속도
         private Vector3 _lastPosition;
         private bool _hasLast;
         private float _attackCooldown;
@@ -82,9 +82,12 @@ namespace Pawntom.EnemyBridge
             _agent = GetComponent<EnemyAgent>();
             _network = GetComponent<NetworkEnemyAgent>();
 
-            _walkSpeed = _agent != null ? _agent.Settings.Movement.PatrolSpeed : 2f;
-            _runSpeed = _agent != null ? _agent.Settings.Movement.ChaseSpeed : 4f;
-            _model = new PlayerLocomotionModel(_walkSpeed, _runSpeed, speedSmoothing, 0f, float.MaxValue);
+            float patrolSpeed = _agent != null ? _agent.Settings.Movement.PatrolSpeed : 2f;
+            _topSpeed = _agent != null ? _agent.Settings.Movement.ChaseSpeed : 4f;
+
+            float walkSpeed = EnemyGait.TopWalkSpeed(patrolSpeed, walkClipSpeed);
+            float runSpeed = EnemyGait.FullRunSpeed(_topSpeed, walkSpeed, runClipSpeed);
+            _model = new PlayerLocomotionModel(walkSpeed, runSpeed, speedSmoothing, 0f, float.MaxValue);
 
             if (animator != null)
             {
@@ -184,26 +187,14 @@ namespace Pawntom.EnemyBridge
             float horizontalSpeed = Mathf.Sqrt(dx * dx + dz * dz) / deltaTime;
             _model.Tick(horizontalSpeed, 0f, true, deltaTime);
 
+            // 걸음걸이(_model)와 같은 빠르기로 따라간다. 뛰기에 다다른 뒤에도 실제 속도를 알아야 다리가 몸과 맞는다.
+            float follow = speedSmoothing > 0f ? 1f - Mathf.Exp(-speedSmoothing * deltaTime) : 1f;
+            _shownSpeed += (Mathf.Min(horizontalSpeed, _topSpeed) - _shownSpeed) * follow;
+
+            // K-9 기준 순찰 속도면 Walk 1.5배, 추격 속도면 Run 2.2배 — 다리 움직임이 실제 이동과 맞는다.
             float locomotion = _model.Locomotion;
             animator.SetFloat(LocomotionHash, locomotion);
-            animator.SetFloat(MoveSpeedHash, MoveAnimationSpeed(locomotion));
-        }
-
-        /// <summary>
-        /// 이동 상태 재생 배율 = 지금 속도 ÷ 지금 블렌드(Walk↔Run)가 1배속일 때 나아가는 속도.
-        /// K-9 기준 순찰 속도면 Walk 1.9배, 추격 속도면 Run 2.9배 — 다리 움직임이 실제 이동과 맞는다.
-        /// </summary>
-        private float MoveAnimationSpeed(float locomotion)
-        {
-            float speed = locomotion <= 1f
-                ? locomotion * _walkSpeed
-                : _walkSpeed + (locomotion - 1f) * (_runSpeed - _walkSpeed);
-
-            float blend = Mathf.Clamp01(locomotion - 1f);
-            float clipSpeed = Mathf.Lerp(walkClipSpeed, runClipSpeed, blend);
-
-            // 멈추는 중(Idle 로 넘어가는 짧은 순간)에 다리가 거의 멈춰 보이지 않게 아래를 받친다.
-            return Mathf.Clamp(speed / clipSpeed, 0.6f, 4f);
+            animator.SetFloat(MoveSpeedHash, EnemyGait.Playback(_shownSpeed, locomotion, walkClipSpeed, runClipSpeed));
         }
 
         /// <summary>
