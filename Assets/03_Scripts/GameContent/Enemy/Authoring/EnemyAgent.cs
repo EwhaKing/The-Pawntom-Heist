@@ -123,6 +123,14 @@ namespace Pawntom.Enemy.Authoring
             get { return _navMeshAgent != null ? _navMeshAgent.baseOffset * transform.lossyScale.y : 0f; }
         }
 
+        /// <summary>눈의 월드 위치. 시야 소스가 없으면 기준점이다. 물기·접촉이 시야와 같은 곳에서 벽을 확인하도록 여기로 모은다.</summary>
+        public Vector3 EyePosition
+        {
+            get { return _sight != null ? _sight.EyePosition : transform.position; }
+        }
+
+        private SightPerceptionSource _sight;
+
         private readonly EnemyStun _stun = new EnemyStun();
 
         /// <summary>스턴 중인가. 스턴 중인 적은 이동도 공격도 하지 않는다.</summary>
@@ -499,6 +507,11 @@ namespace Pawntom.Enemy.Authoring
             for (int i = 0; i < _sourceBehaviours.Count; i++)
             {
                 _sources.Add(_sourceBehaviours[i]);
+
+                if (_sight == null)
+                {
+                    _sight = _sourceBehaviours[i] as SightPerceptionSource;
+                }
             }
 
             ConfigureSources();

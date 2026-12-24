@@ -72,6 +72,27 @@ namespace Pawntom.Enemy.Tests
             Assert.AreEqual(0f, damage.Tick(0.016f, new Vector3(0f, 1.2f, 0f), One(new Vector3(0.5f, 0f, 0f))), 0.0001f);
         }
 
+        [TestCase(1f, 0f, true)]     // 거리 안, 같은 바닥
+        [TestCase(1.6f, 0f, false)]  // 거리 밖
+        [TestCase(0.5f, 1.2f, false)] // 상자 위로 피함: 물기 동작도 내지 않아야 한다
+        [TestCase(0.5f, 0.9f, true)] // 낮은 턱
+        public void IsWithinReach_MatchesDamage(float distance, float playerY, bool expected)
+        {
+            EnemyAttacker attacker = new EnemyAttacker(new Vector3(distance, 0f, 0f), 1.5f, 20f, 1f);
+
+            Assert.AreEqual(expected, EnemyContactDamage.IsWithinReach(
+                attacker, new Vector3(0f, playerY, 0f), EnemyContactDamage.DefaultVerticalTolerance, out _));
+        }
+
+        [Test]
+        public void IsWithinReach_TallAttacker_ReachesPlayerAtItsFeet()
+        {
+            EnemyAttacker brutus = new EnemyAttacker(new Vector3(0.5f, 1.5f, 0f), 1.5f, 20f, 1f, 1.5f);
+
+            Assert.IsTrue(EnemyContactDamage.IsWithinReach(
+                brutus, Vector3.zero, EnemyContactDamage.DefaultVerticalTolerance, out _));
+        }
+
         [Test]
         public void Tick_TwoAttackersAtOnce_DealsOneHit()
         {

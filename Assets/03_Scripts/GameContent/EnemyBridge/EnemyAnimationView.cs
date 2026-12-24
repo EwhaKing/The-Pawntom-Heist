@@ -195,7 +195,8 @@ namespace Pawntom.EnemyBridge
         }
 
         /// <summary>
-        /// 추격 중 공격 거리 안에 플레이어가 있으면 공격 간격마다 물기 동작을 낸다(피해 판정과 같은 거리·간격·규칙).
+        /// 추격 중 공격 거리 안에 플레이어가 있으면 공격 간격마다 물기 동작을 낸다.
+        /// 닿는지는 실제 피해와 같은 <see cref="EnemyContactDamage.IsWithinReach"/> 로 보고, 벽 너머면 물지 않는다.
         /// 한 번 문 뒤 멈춰 있는(스턴) 동안은 물기 동작을 내지 않는다 — 예전에는 피해 없이 무는 모션만 반복됐다.
         /// </summary>
         private void UpdateAttack(float deltaTime)
@@ -229,8 +230,8 @@ namespace Pawntom.EnemyBridge
             }
 
             EnemyAttackSettings attack = _agent.Settings.Attack;
-            float rangeSqr = attack.Range * attack.Range;
-            Vector3 self = transform.position;
+            EnemyAttacker self = new EnemyAttacker(
+                transform.position, attack.Range, attack.Damage, attack.CooldownSeconds, _agent.BodyBelowPivot);
             IReadOnlyList<Transform> targets = provider.Targets;
 
             for (int i = 0; i < targets.Count; i++)
@@ -243,10 +244,8 @@ namespace Pawntom.EnemyBridge
                     continue;
                 }
 
-                float dx = target.position.x - self.x;
-                float dz = target.position.z - self.z;
-
-                if (dx * dx + dz * dz <= rangeSqr)
+                if (EnemyContactDamage.IsWithinReach(self, target.position, EnemyContactDamage.DefaultVerticalTolerance, out _) &&
+                    !EnemySightOcclusion.IsBlocked(self.Position, _agent.EyePosition, target))
                 {
                     animator.SetTrigger(AttackHash);
                     _attackCooldown = attack.CooldownSeconds;

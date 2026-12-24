@@ -39,6 +39,9 @@ public class PlayerData : NetworkBehaviour
     private TickTimer _respawnProtection;
     private InventoryManager _inventory;
     private PlayerController _playerController;
+
+    /// <summary>같은 아바타의 이동 컴포넌트(Spawned 에서 캐싱). 매 틱 GetComponent 하지 않도록 공개한다.</summary>
+    public PlayerController Controller => _playerController;
     private const float DefaultMaxHealth = 100f;
     private const float DefaultMaxStamina = 100f;
     private const float DefaultStaminaRegenRate = 20f;
@@ -252,10 +255,8 @@ public class PlayerData : NetworkBehaviour
 
     // 적 접촉 피해(GAME_DESIGN.md 3.7 "적 AI 충돌로 HP 0 이하"). 적 두뇌는 상태 권한 쪽(호스트)에서만 돌기 때문에
     // 플레이어 상태 권한도 같은 호스트에서 판정한다. 판정 규칙은 EnemyContactDamage(순수 C#).
-    // 위아래로 1m 넘게 떨어져 있으면(상자 위로 피함) 닿지 않은 것으로 본다.
-    private const float EnemyContactVerticalTolerance = 1f;
     private readonly Pawntom.Enemy.Core.EnemyContactDamage _enemyContact =
-        new Pawntom.Enemy.Core.EnemyContactDamage(EnemyContactVerticalTolerance);
+        new Pawntom.Enemy.Core.EnemyContactDamage();
     private readonly System.Collections.Generic.List<Pawntom.Enemy.Core.EnemyAttacker> _attackers =
         new System.Collections.Generic.List<Pawntom.Enemy.Core.EnemyAttacker>(8);
 
@@ -284,8 +285,19 @@ public class PlayerData : NetworkBehaviour
             }
 
             Pawntom.Enemy.Core.EnemyAttackSettings attack = enemy.Settings.Attack;
-            _attackers.Add(new Pawntom.Enemy.Core.EnemyAttacker(
-                enemy.transform.position, attack.Range, attack.Damage, attack.CooldownSeconds, enemy.BodyBelowPivot));
+            Pawntom.Enemy.Core.EnemyAttacker attacker = new Pawntom.Enemy.Core.EnemyAttacker(
+                enemy.transform.position, attack.Range, attack.Damage, attack.CooldownSeconds, enemy.BodyBelowPivot);
+
+            // 닿는 거리 안의 적만 벽에 막혔는지 본다(레이를 아낀다). 벽 너머의 적은 후보에서 미리 뺀다 —
+            // 남겨 두면 "가장 가까운 한 마리"로 뽑혀 옆에 있는 적까지 물지 못한다.
+            if (!Pawntom.Enemy.Core.EnemyContactDamage.IsWithinReach(attacker, transform.position,
+                    Pawntom.Enemy.Core.EnemyContactDamage.DefaultVerticalTolerance, out _) ||
+                Pawntom.Enemy.Adapters.EnemySightOcclusion.IsBlocked(enemy.transform.position, enemy.EyePosition, transform))
+            {
+                continue;
+            }
+
+            _attackers.Add(attacker);
             _attackerAgents.Add(enemy);
         }
 

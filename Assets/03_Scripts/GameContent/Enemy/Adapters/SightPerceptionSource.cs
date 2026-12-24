@@ -25,6 +25,12 @@ namespace Pawntom.Enemy.Adapters
 
         private Transform _eyeTransform;
 
+        /// <summary>눈의 월드 위치. 접촉 감지·물기의 차폐 판정(<see cref="EnemySightOcclusion"/>)도 같은 곳에서 본다.</summary>
+        public Vector3 EyePosition
+        {
+            get { return _eyeTransform != null ? _eyeTransform.position : _eye != null ? _eye.position : transform.position; }
+        }
+
         /// <inheritdoc/>
         public override bool TryDetect(out EnemyDetection detection)
         {
@@ -63,7 +69,9 @@ namespace Pawntom.Enemy.Adapters
                 Vector3 targetPosition = target.position;
 
                 // 환풍구 엿보기 자리 같은 시야 차단 영역 안의 대상은 보지 못한다.
-                if (EnemyBlindZone.IsHidden(targetPosition))
+                // 출입 금지 구역(본부) 안의 대상도 여기서 뺀다. 고른 뒤에 두뇌가 버리면, 가장 가까운 사람이 본부 안일 때
+                // 바깥에 있는 다른 사람까지 못 보게 된다.
+                if (EnemyBlindZone.IsHidden(targetPosition) || EnemySafeZone.Registry.Contains(targetPosition))
                 {
                     continue;
                 }
@@ -89,7 +97,8 @@ namespace Pawntom.Enemy.Adapters
                     continue;
                 }
 
-                if (IsBlocked(eyePosition, toTarget, sqrDistance))
+                if (IsBlocked(eyePosition, toTarget, sqrDistance) ||
+                    EnemySightOcclusion.IsBlocked(transform.position, eyePosition, target))
                 {
                     continue;
                 }
