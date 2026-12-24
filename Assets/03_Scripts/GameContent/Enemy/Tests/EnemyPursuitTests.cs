@@ -354,6 +354,68 @@ namespace Pawntom.Enemy.Tests
         }
 
         [Test]
+        public void Reachability_SingleMissWhileChasing_KeepsChasingTheTarget()
+        {
+            Rig rig = new Rig();
+            EnterChase(rig, DuctTarget);
+            RunUntilReachChecked(rig);
+
+            MakeUnreachable(rig);
+            RunUntilReachChecked(rig);
+
+            Assert.AreEqual(DuctTarget, rig.Motor.LastDestination, "한 번의 실패로 지켜보기로 넘어가지 않는다");
+        }
+
+        [Test]
+        public void Reachability_MissesAlternatingWithHits_NeverStopsChasing()
+        {
+            // 경계선에 선 대상: 판정이 번갈아 뒤집힌다.
+            Rig rig = new Rig();
+            EnterChase(rig, DuctTarget);
+            RunUntilReachChecked(rig);
+            rig.Motor.Destinations.Clear();
+
+            for (int i = 0; i < 6; i++)
+            {
+                MakeUnreachable(rig);
+                RunUntilReachChecked(rig);
+                rig.Motor.Reachable = true;
+                RunUntilReachChecked(rig);
+            }
+
+            CollectionAssert.DoesNotContain(rig.Motor.Destinations, FloorBelowDuct);
+        }
+
+        [Test]
+        public void Reachability_TwoMissesInARow_WatchesFromNearestPoint()
+        {
+            Rig rig = new Rig();
+            EnterChase(rig, DuctTarget);
+            RunUntilReachChecked(rig);
+
+            MakeUnreachable(rig);
+            RunUntilReachChecked(rig);
+            RunUntilReachChecked(rig);
+
+            Assert.AreEqual(FloorBelowDuct, rig.Motor.LastDestination);
+        }
+
+        [Test]
+        public void Reachability_SingleHitWhileBlocked_ChasesAgainAtOnce()
+        {
+            Rig rig = new Rig();
+            EnterChase(rig, DuctTarget);
+            MakeUnreachable(rig);
+            RunUntilReachChecked(rig);
+            Assert.AreEqual(FloorBelowDuct, rig.Motor.LastDestination, "사전 조건: 첫 판정은 바로 믿는다");
+
+            rig.Motor.Reachable = true;
+            RunUntilReachChecked(rig);
+
+            Assert.AreEqual(DuctTarget, rig.Motor.LastDestination);
+        }
+
+        [Test]
         public void Unreachable_Tick_DoesNotAllocate()
         {
             Rig rig = new Rig();
@@ -391,6 +453,19 @@ namespace Pawntom.Enemy.Tests
         {
             rig.Motor.Reachable = false;
             rig.Motor.NearestReachable = FloorBelowDuct;
+        }
+
+        /// <summary>두뇌가 도달 가능 여부를 다음에 한 번 더 물을 때까지 시간을 흘린다.</summary>
+        private static void RunUntilReachChecked(Rig rig)
+        {
+            int before = rig.Motor.CanReachCount;
+
+            for (int i = 0; i < 20 && rig.Motor.CanReachCount == before; i++)
+            {
+                rig.Brain.Tick(Step);
+            }
+
+            Assert.AreEqual(before + 1, rig.Motor.CanReachCount, "사전 조건: 도달 판정을 한 번 물었다");
         }
 
         /// <summary>+x 로 달아나는 대상을 쫓다가 시야를 잃는다. 마지막으로 본 좌표를 돌려준다.</summary>

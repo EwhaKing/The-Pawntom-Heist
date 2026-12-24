@@ -108,6 +108,13 @@ namespace Pawntom.Enemy.Core
         private bool _reachable = true;
         private Vector3 _nearestReachable;
 
+        // "닿을 수 없음"은 연속으로 이만큼 확인돼야 믿는다. 경계선에 선 대상 때문에 추격과 지켜보기가 번갈아 나오지 않게.
+        private const int UnreachableConfirmCount = 2;
+        private int _unreachableStreak;
+
+        // 추격에 막 들어가 아직 한 번도 묻지 않았는가. 첫 답은 그대로 믿는다.
+        private bool _reachUnknown = true;
+
         // 닿을 수 없는 대상을 가장 가까운 지점에서 지켜보는 중인가.
         private const float BlockedRepositionDistance = 1f;
         private bool _blocked;
@@ -463,7 +470,10 @@ namespace Pawntom.Enemy.Core
             _snapshot.HasSight = false;
         }
 
-        /// <summary>대상에게 걸어서 닿을 수 있는가. 실제 판정은 간격을 두고 이동 담당에게 묻는다.</summary>
+        /// <summary>
+        /// 대상에게 걸어서 닿을 수 있는가. 실제 판정은 간격을 두고 이동 담당에게 묻는다.
+        /// 있음 → 없음은 연속 <see cref="UnreachableConfirmCount"/> 번 확인됐을 때만, 없음 → 있음은 바로 바뀐다.
+        /// </summary>
         private bool IsReachable(Vector3 position, float deltaTime)
         {
             _reachTimer -= deltaTime;
@@ -471,7 +481,19 @@ namespace Pawntom.Enemy.Core
             if (_reachTimer <= 0f)
             {
                 _reachTimer = ReachCheckIntervalSeconds;
-                _reachable = _motor.CanReach(position, out _nearestReachable);
+                bool reached = _motor.CanReach(position, out _nearestReachable);
+                _unreachableStreak = reached ? 0 : _unreachableStreak + 1;
+
+                if (reached)
+                {
+                    _reachable = true;
+                }
+                else if (_reachUnknown || _unreachableStreak >= UnreachableConfirmCount)
+                {
+                    _reachable = false;
+                }
+
+                _reachUnknown = false;
             }
 
             return _reachable;
@@ -1189,6 +1211,8 @@ namespace Pawntom.Enemy.Core
             _predicting = false;
             _blocked = false;
             _reachTimer = 0f;
+            _reachUnknown = true;
+            _unreachableStreak = 0;
             _ignoreUnreachableSight = false;
             SetTarget(target);
             _motor.MoveTo(target, _settings.Movement.ChaseSpeed);
