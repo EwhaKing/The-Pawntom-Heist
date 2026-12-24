@@ -162,14 +162,25 @@ public class InputManager : PawntomSingleton<InputManager>
             return;
         }
 
-        _pendingLook += _inputActions.Player.Look.ReadValue<Vector2>();
-
         Keyboard keyboard = Keyboard.current;
 
         if (keyboard != null)
         {
             DetectCheatCode(keyboard);
+        }
 
+        // 사망 중에는 GetNetworkInput 이 빈 입력만 보내고 모은 값을 비우지 않는다. 여기서 쌓아 두면 되살아난 첫 틱에
+        // 그동안의 마우스 이동이 한꺼번에 나가 시점이 휙 돈다.
+        if (PlayerData.IsLocalPlayerDead)
+        {
+            ClearPending();
+            return;
+        }
+
+        _pendingLook += _inputActions.Player.Look.ReadValue<Vector2>();
+
+        if (keyboard != null)
+        {
             if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) _pendingSlot = 0;
             else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) _pendingSlot = 1;
             else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) _pendingSlot = 2;
