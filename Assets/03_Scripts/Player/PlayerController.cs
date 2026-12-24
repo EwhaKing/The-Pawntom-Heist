@@ -65,6 +65,7 @@ public class PlayerController : NetworkBehaviour
     public float SprintSpeed => sprintSpeed;
 
     [Networked] public float ViewPitch { get; private set; }
+    private PropertyReader<float> _viewPitchReader;
     public Camera ViewCamera => playerCamera;
     private NetworkButtons _previousButtons; // 이전 프레임의 버튼 상태를 저장하는 변수
 
@@ -130,6 +131,8 @@ public class PlayerController : NetworkBehaviour
     /// </summary>
     public override void Spawned()
     {
+        _viewPitchReader = GetPropertyReader<float>(nameof(ViewPitch));
+
         // 플레이어 스케일을 0.05 로 줄인 뒤에도 NetworkCharacterController 의 중력(-100)·점프 임펄스(60)는
         // 예전 스케일 값 그대로라 최고점이 60²/(2×100) = 18m 였다(키 1.55m). 점프를 "높이·상승 시간"으로 정의하고
         // 거기서 중력과 초기 속도를 계산해 스케일과 무관하게 맞춘다. 모든 피어의 Spawned 에서 같은 값이 들어간다.
@@ -306,14 +309,22 @@ public class PlayerController : NetworkBehaviour
 
     public override void Render()
     {
-        // 다른 클라이언트의 비활성 카메라도 관전용 1인칭 시점을 유지합니다.
-        if (playerCamera != null && !Object.HasInputAuthority)
-            playerCamera.transform.localRotation = Quaternion.Euler(ViewPitch, 0f, 0f);
+        // 위아래 시점은 틱에서 정해진다. 좌우 회전(NetworkCharacterController)처럼 틱 사이를 채워야, 화면 주사율이 틱보다 높을 때
+        // 위아래로 볼 때만 끊겨 보이지 않는다. 다른 클라이언트의 비활성 카메라(관전용 1인칭 시점)도 같은 방식으로 유지합니다.
+        // 내가 죽은 뒤에는 쓰러지는 카메라 연출(PlayerDeathPresentation)이 카메라를 움직이므로 건드리지 않는다.
+        if (playerCamera != null && !(Object.HasInputAuthority && _playerData.IsDead))
+            playerCamera.transform.localRotation = Quaternion.Euler(SmoothViewPitch(), 0f, 0f);
 
         // 시뮬레이션을 돌리지 않는 피어(다른 사람의 플레이어)도 같은 키·자세로 맞춘다.
         bool crawling = VentTravelRule.IsCrawling(VentState);
         _ventTraveler.SetCrawling(crawling);
         _ventCrawlView.Tick(crawling, Time.deltaTime);
+    }
+
+    private float SmoothViewPitch()
+    {
+        NetworkBehaviourBufferInterpolator interpolator = new NetworkBehaviourBufferInterpolator(this);
+        return interpolator.Valid ? interpolator.Float(_viewPitchReader) : ViewPitch;
     }
 
     private void OnControllerColliderHit(ControllerColliderHit hit)

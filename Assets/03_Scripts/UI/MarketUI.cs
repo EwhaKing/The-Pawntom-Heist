@@ -82,7 +82,8 @@ public class MarketUI : MonoBehaviour
             {
                 Close();
             }
-            else
+            // 본부 단말기처럼 다른 창이 이미 입력을 쥐고 있으면 그 위에 겹쳐 열지 않는다.
+            else if (!GameplayInputBlocker.IsBlocked && !Hacking.HackingManager.AnyHackingActive)
             {
                 OpenForTest();
             }
