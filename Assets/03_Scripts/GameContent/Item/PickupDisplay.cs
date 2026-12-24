@@ -9,6 +9,8 @@ using UnityEngine;
 /// <item><b>바닥에 맞추기</b>: 스폰 지점 아래의 바닥 면을 찾아 그 위로 살짝(hoverHeight) 띄운다. 아이템마다 피벗이 달라 바닥에 박히거나 공중에 뜨던 것을 막는다.</item>
 /// </list>
 ///
+/// 스폰 지점에 <see cref="ExhibitStand"/> 가 있으면 위 세 가지 대신 전시대에 기대어 세우고 돌리지 않는다(그림).
+///
 /// 방향은 스폰 지점의 <b>좌우 회전(yaw)만</b> 따른다. 지점이 기울어 놓여 있어도 아이템이 같이 기울지 않는다.
 /// 스폰 위치·회전 자체는 <see cref="NetworkItem"/>이 모든 피어에 복제한다.
 ///
@@ -53,6 +55,7 @@ public sealed class PickupDisplay : MonoBehaviour
     private Quaternion _restRotation;
     private Vector3 _anchorCenter;  // 돌아도 고정되는 월드 중심
     private float _angle;
+    private bool _onStand;          // 전시대에 기대어 서 있다(돌지 않는다)
 
     private static readonly RaycastHit[] GroundHits = new RaycastHit[16];
 
@@ -109,6 +112,21 @@ public sealed class PickupDisplay : MonoBehaviour
         bool dropped = _item != null && _item.Object != null && _item.Object.IsValid && _item.IsDeathDrop;
         float yaw = transform.eulerAngles.y;
 
+        ExhibitStand stand = dropped ? null : ExhibitStand.Find(transform.position);
+
+        if (stand != null)
+        {
+            // 아이템의 로컬 +Y 가 위, +Z 가 앞면이다. 아랫변 가운데를 전시대의 받침 자리에 맞춘다.
+            Transform anchor = stand.Anchor;
+            _onStand = true;
+            _angle = 0f;
+            _restRotation = anchor.rotation;
+            _anchorCenter = anchor.position + anchor.up * (worldSize.y * 0.5f) + anchor.forward * (worldSize.z * 0.5f);
+            _ready = true;
+            ApplyPose(_restRotation);
+            return true;
+        }
+
         // 눕히기: 가장 얇은 축을 위로.
         Quaternion flat = Quaternion.identity;
         float halfUp = worldSize.y * 0.5f;
@@ -160,6 +178,12 @@ public sealed class PickupDisplay : MonoBehaviour
 
     private void Spin(float deltaTime)
     {
+        if (_onStand)
+        {
+            ApplyPose(_restRotation);
+            return;
+        }
+
         _angle += spinDegreesPerSecond * deltaTime;
 
         if (_angle > 360f)

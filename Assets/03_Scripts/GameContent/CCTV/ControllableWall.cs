@@ -12,6 +12,7 @@ using UnityEngine.AI;
 /// - 실제 격벽 열림/닫힘 처리
 /// - 열린 상태에서는 실제 벽 Renderer/Collider를 끔
 /// - 닫힌 상태에서는 실제 벽 Renderer/Collider를 켬
+/// - 같은 오브젝트에 <see cref="SlidingDoorView"/> 가 있으면 Renderer 를 끄는 대신 문짝을 양쪽으로 열고 닫는다(Collider 는 똑같이 바로 바뀐다)
 /// - CCTV/미니맵용 격벽 표시만 빨강/파랑으로 변경
 ///
 /// 특징:
@@ -112,12 +113,17 @@ public class ControllableWall : NetworkBehaviour
 
     private RequestCooldown _cooldown;
 
+    // 문짝을 미끄러뜨리는 연출. 없으면(튜토리얼의 예전 문) 벽이 켜지고 꺼지기만 한다.
+    private SlidingDoorView _slidingDoor;
+
     // 닫혀 있을 때의 문 자리(콜라이더 경계). 열리면 콜라이더가 꺼지므로 미리 잡아 둔다.
     private Bounds _doorwayBounds;
     private bool _hasDoorwayBounds;
 
     private void Awake()
     {
+        _slidingDoor = GetComponent<SlidingDoorView>();
+
         // Inspector에 직접 연결하지 않았을 때를 위한 자동 탐색
         if (actualWallRenderers == null || actualWallRenderers.Length == 0)
         {
@@ -285,6 +291,13 @@ public class ControllableWall : NetworkBehaviour
                 break;
 
             case WallCommand.RemoteClose:
+                if (IsDoorwayOccupied())
+                {
+                    // 문 자리에 누가 있으면 끼이지 않게 기다렸다가, 비는 대로 닫는다(자동 닫힘과 같은 재시도).
+                    AutoCloseTimer = TickTimer.CreateFromSeconds(Runner, closeRetrySeconds);
+                    break;
+                }
+
                 DoSetOpen(false);
                 break;
         }
@@ -343,11 +356,24 @@ public class ControllableWall : NetworkBehaviour
             return false;
         }
 
+        // 죽은 플레이어의 몸은 남아 있어도 자리를 막지 않는다. 막으면 문이 영영 닫히지 않는다.
         for (int i = 0; i < PlayerTarget.AllTargets.Count; i++)
         {
             PlayerTarget target = PlayerTarget.AllTargets[i];
 
-            if (target != null && _doorwayBounds.Contains(target.transform.position))
+            if (target != null && target.IsVisibleOnMap && _doorwayBounds.Contains(target.transform.position))
+            {
+                return true;
+            }
+        }
+
+        // 적이 지나가는 중이면 기다린다. 그 자리에서 닫히면 몸이 문 속에 끼고, 내비 장애물에 갇혀 움직이지 못한다.
+        System.Collections.Generic.IReadOnlyList<Pawntom.Enemy.Authoring.EnemyAgent> enemies =
+            Pawntom.Enemy.Authoring.EnemyAgent.Active;
+
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            if (enemies[i] != null && _doorwayBounds.Contains(enemies[i].transform.position))
             {
                 return true;
             }
@@ -537,7 +563,11 @@ public class ControllableWall : NetworkBehaviour
         // 실제 벽은 색을 바꾸지 않고, 보이기/숨기기만 처리
         bool shouldShowActualWall = !IsOpen;
 
-        if (actualWallRenderers != null)
+        if (_slidingDoor != null)
+        {
+            _slidingDoor.SetOpen(IsOpen);
+        }
+        else if (actualWallRenderers != null)
         {
             for (int i = 0; i < actualWallRenderers.Length; i++)
             {
