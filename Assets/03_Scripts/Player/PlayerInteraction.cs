@@ -1152,6 +1152,30 @@ public class PlayerInteraction : NetworkBehaviour
         Runner.Despawn(itemObject);
     }
 
+    /// <summary>
+    /// 호스트 전용. 바닥의 아이템 없이 가방에 바로 넣고 그 칸을 손에 들게 한다(치트).
+    /// 가방이 가득 찼으면 줍기와 똑같이 본인 화면에 알린다.
+    /// </summary>
+    public bool TryGiveItemOnAuthority(int itemId)
+    {
+        InventoryManager inventory = GetComponent<InventoryManager>();
+
+        if (!Object.HasStateAuthority || inventory == null)
+        {
+            return false;
+        }
+
+        if (!inventory.TryAddItem(itemId))
+        {
+            RPC_PickupFeedback((int)PickupFeedbackRule.ResolveAddFailure(inventory.HasEmptySlot()),
+                $"지급 거절: ItemId={itemId}");
+            return false;
+        }
+
+        RPC_PickupFeedback((int)PickupFeedback.Accepted, $"지급: ItemId={itemId}");
+        return true;
+    }
+
     // 호스트는 클라이언트보다 조금 늦은 위치를 본다. 클라이언트가 가까이 갔다고 본 줍기가 지연 때문에 거절되지 않게 여유를 둔다.
     private const float PickupHostTolerance = 1f;
 

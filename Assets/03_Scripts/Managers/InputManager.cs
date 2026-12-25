@@ -101,6 +101,12 @@ public class InputManager : PawntomSingleton<InputManager>
     /// </summary>
     public event Action CheatCodeEntered;
 
+    /// <summary>
+    /// 금고 열쇠를 받는 치트 키(K)를 눌렀다. 치트가 켜져 있는지는 듣는 쪽(PlayerData)이 가린다.
+    /// <see cref="CheatCodeEntered"/> 와 같은 조건에서만 온다(대사·메뉴·해킹 중 제외).
+    /// </summary>
+    public event Action VaultKeyCheatPressed;
+
     private readonly Pawntom.Player.Core.CheatCodeSequence _cheatCode = new Pawntom.Player.Core.CheatCodeSequence();
 
     /// <summary>다음 네트워크 입력에 "버리기"를 한 번 싣는다.</summary>
@@ -242,9 +248,16 @@ public class InputManager : PawntomSingleton<InputManager>
                 continue;
             }
 
-            if (_cheatCode.Feed(ToCheatLetter(key.keyCode), now))
+            char letter = ToCheatLetter(key.keyCode);
+
+            if (_cheatCode.Feed(letter, now))
             {
                 CheatCodeEntered?.Invoke();
+            }
+
+            if (letter == Pawntom.Player.Core.CheatModifiers.VaultKeyLetter)
+            {
+                VaultKeyCheatPressed?.Invoke();
             }
         }
     }

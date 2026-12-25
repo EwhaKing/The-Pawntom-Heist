@@ -22,6 +22,9 @@ public class VaultKeyInventoryBridge : MonoBehaviour
     [Tooltip("ItemDatabase에 등록된 금고 열쇠 ItemId")]
     [SerializeField] private int vaultKeyItemId = 10;
 
+    /// <summary>금고 열쇠의 ItemId.</summary>
+    public int KeyItemId => vaultKeyItemId;
+
     private InventoryManager inventoryManager;
 
     private void Awake()

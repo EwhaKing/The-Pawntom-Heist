@@ -147,6 +147,7 @@ public class PlayerData : NetworkBehaviour
         if (_cheatInput != null)
         {
             _cheatInput.CheatCodeEntered += HandleCheatCodeEntered;
+            _cheatInput.VaultKeyCheatPressed += HandleVaultKeyCheatPressed;
         }
     }
 
@@ -158,6 +159,7 @@ public class PlayerData : NetworkBehaviour
         }
 
         _cheatInput.CheatCodeEntered -= HandleCheatCodeEntered;
+        _cheatInput.VaultKeyCheatPressed -= HandleVaultKeyCheatPressed;
         _cheatInput = null;
     }
 
@@ -173,18 +175,51 @@ public class PlayerData : NetworkBehaviour
     [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
     private void RPC_RequestCheatToggle(RpcInfo info = default)
     {
-        if (!Object.HasStateAuthority)
+        if (IsRequestFromOwner(info))
+        {
+            SetCheatEnabled(!CheatEnabled);
+        }
+    }
+
+    // RpcSources.InputAuthority 라 다른 플레이어는 보낼 수 없지만, 호스트 로컬 호출(Source 없음)이 아니면 보낸 사람을 확인한다.
+    private bool IsRequestFromOwner(RpcInfo info)
+    {
+        return Object.HasStateAuthority && (info.Source == PlayerRef.None || info.Source == Object.InputAuthority);
+    }
+
+    private void HandleVaultKeyCheatPressed()
+    {
+        if (Object == null || !Object.IsValid || !Object.HasInputAuthority ||
+            !Pawntom.Player.Core.CheatModifiers.CanSummonVaultKey(CheatEnabled, IsDead))
         {
             return;
         }
 
-        // RpcSources.InputAuthority 라 다른 플레이어는 보낼 수 없지만, 호스트 로컬 호출(Source 없음)이 아니면 보낸 사람을 확인한다.
-        if (info.Source != PlayerRef.None && info.Source != Object.InputAuthority)
+        if (_inventory != null && _inventory.HasEmptySlot())
+        {
+            GameSfx.Play(SfxId.PickupMetal);
+        }
+
+        RPC_RequestVaultKey();
+    }
+
+    /// <summary>입력 권한 → 호스트: 치트 중 금고 열쇠 하나를 가방에 넣어 달라는 요청(K). 치트가 켜져 있는지는 호스트가 다시 확인한다.</summary>
+    [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+    private void RPC_RequestVaultKey(RpcInfo info = default)
+    {
+        if (!IsRequestFromOwner(info) ||
+            !Pawntom.Player.Core.CheatModifiers.CanSummonVaultKey(CheatEnabled, IsDead))
         {
             return;
         }
 
-        SetCheatEnabled(!CheatEnabled);
+        VaultKeyInventoryBridge keys = GetComponent<VaultKeyInventoryBridge>();
+        PlayerInteraction hands = GetComponent<PlayerInteraction>();
+
+        if (keys != null && hands != null)
+        {
+            hands.TryGiveItemOnAuthority(keys.KeyItemId);
+        }
     }
 
     /// <summary>호스트 전용. 켤 때 스태미나를 가득 채우고 탈진을 푼다.</summary>
@@ -211,7 +246,7 @@ public class PlayerData : NetworkBehaviour
     {
         if (Object != null && Object.HasInputAuthority)
         {
-            Debug.Log(CheatEnabled ? "[Cheat] ON — 무적 · 이동 3배 · 스태미나 무한" : "[Cheat] OFF");
+            Debug.Log(CheatEnabled ? "[Cheat] ON — 무적 · 이동 3배 · 스태미나 무한 · K 금고 열쇠" : "[Cheat] OFF");
         }
     }
 

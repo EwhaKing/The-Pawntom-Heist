@@ -94,6 +94,21 @@ namespace Pawntom.Player.Tests
         }
 
         [Test]
+        public void VaultKey_OnlyWhileCheatingAndAlive()
+        {
+            Assert.IsTrue(CheatModifiers.CanSummonVaultKey(cheatEnabled: true, isDead: false));
+            Assert.IsFalse(CheatModifiers.CanSummonVaultKey(cheatEnabled: false, isDead: false));
+            Assert.IsFalse(CheatModifiers.CanSummonVaultKey(cheatEnabled: true, isDead: true));
+        }
+
+        [Test]
+        public void VaultKeyLetter_NotPartOfTheCode()
+        {
+            // 치트를 켜고 끄는 글자와 겹치면, 켜는 도중에 열쇠가 들어온다.
+            Assert.AreEqual(-1, CheatCodeSequence.DefaultCode.IndexOf(CheatModifiers.VaultKeyLetter));
+        }
+
+        [Test]
         public void Modifiers_CheatOff_Unchanged()
         {
             Assert.AreEqual(1f, CheatModifiers.MoveSpeedMultiplier(false));
