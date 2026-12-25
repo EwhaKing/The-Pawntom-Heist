@@ -19,6 +19,12 @@ namespace Pawntom.Enemy.Core
         /// <summary>안쪽 고리의 지점 수. 바깥만 돌면 한가운데가 빈다.</summary>
         public const int InnerCount = 4;
 
+        /// <summary>이보다 넓으면 고리 두 개로는 빈 곳이 너무 많다. 같은 간격의 고리를 여러 겹 두른다.</summary>
+        public const float WideRadius = 30f;
+
+        /// <summary>넓은 순찰에서 지점 사이의 간격(m). 방 하나에 하나쯤 놓이는 크기다.</summary>
+        public const float WideSpacing = 14f;
+
         // 고리 안에서 각도를 흔드는 폭(한 칸 대비). 1 이면 옆 칸까지 넘어가 지점이 몰린다.
         private const float AngleJitter = 0.6f;
 
@@ -42,8 +48,21 @@ namespace Pawntom.Enemy.Core
             }
 
             float turn = random.Next01() * 360f;
+
+            if (radius > WideRadius)
+            {
+                AddWideRings(center, radius, turn, random, result);
+                return;
+            }
+
             AddRing(center, radius * 0.7f, radius, OuterCount, turn, random, result);
             AddRing(center, radius * 0.3f, radius * 0.55f, InnerCount, turn, random, result);
+        }
+
+        /// <summary>지점끼리 떨어져야 하는 최소 거리(m).</summary>
+        public static float MinSpacing(float radius)
+        {
+            return radius > WideRadius ? WideSpacing * 0.7f : radius * 0.3f;
         }
 
         /// <summary>이미 고른 지점들과 수평으로 spacing 이상 떨어져 있으면 true. 같은 자리를 두 번 들르지 않게 한다.</summary>
@@ -129,6 +148,16 @@ namespace Pawntom.Enemy.Core
             }
 
             return changed;
+        }
+
+        private static void AddWideRings(Vector3 center, float radius, float turn, IEnemyRandom random, List<Vector3> result)
+        {
+            for (float ring = WideSpacing * 0.5f; ring <= radius; ring += WideSpacing)
+            {
+                int count = Mathf.Max(3, Mathf.RoundToInt(2f * Mathf.PI * ring / WideSpacing));
+                float spread = WideSpacing * 0.25f;
+                AddRing(center, ring - spread, Mathf.Min(radius, ring + spread), count, turn + ring * 11f, random, result);
+            }
         }
 
         private static void AddRing(

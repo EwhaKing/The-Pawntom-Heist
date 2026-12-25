@@ -27,6 +27,75 @@ public static class RoundedShapes
         }
     }
 
+    private static Sprite _crossSprite;
+
+    /// <summary>부서진 격벽 표시(흰 X, 어두운 테두리). 지도와 본부 버튼이 함께 쓴다.</summary>
+    public static Sprite CrossSprite
+    {
+        get
+        {
+            if (_crossSprite == null)
+            {
+                _crossSprite = CreateCrossSprite();
+            }
+
+            return _crossSprite;
+        }
+    }
+
+    private static Sprite CreateCrossSprite()
+    {
+        const int size = SpriteSize;
+        const float reach = 20f;      // 가운데에서 획 끝까지(px)
+        const float halfStroke = 6f;  // 획 두께의 절반
+        const float outline = 4f;     // 파란 막대 위에서도 갈라져 보이게 하는 테두리
+
+        Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+        {
+            name = "CrossShape",
+            wrapMode = TextureWrapMode.Clamp,
+            filterMode = FilterMode.Bilinear,
+            hideFlags = HideFlags.HideAndDontSave
+        };
+
+        Color32[] pixels = new Color32[size * size];
+        Color edge = new Color(0.05f, 0.09f, 0.16f, 1f);
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                // 45도로 돌린 좌표에서는 X 가 가로 획과 세로 획이다.
+                float dx = x + 0.5f - size * 0.5f;
+                float dy = y + 0.5f - size * 0.5f;
+                float u = Mathf.Abs(dx + dy) * 0.70710678f;
+                float v = Mathf.Abs(dx - dy) * 0.70710678f;
+                float distance = Mathf.Min(StrokeDistance(u, v, reach), StrokeDistance(v, u, reach));
+
+                float body = Mathf.Clamp01(halfStroke - distance + 0.5f);
+                float alpha = Mathf.Clamp01(halfStroke + outline - distance + 0.5f);
+                Color color = Color.Lerp(edge, Color.white, body);
+                color.a = alpha;
+                pixels[y * size + x] = color;
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply(false, true);
+
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        sprite.name = "CrossShape";
+        sprite.hideFlags = HideFlags.HideAndDontSave;
+        return sprite;
+    }
+
+    // 원점에서 along 방향으로 양쪽 reach 만큼 뻗은 선분까지의 거리.
+    private static float StrokeDistance(float along, float across, float reach)
+    {
+        float past = Mathf.Max(0f, along - reach);
+        return Mathf.Sqrt(past * past + across * across);
+    }
+
     private static Sprite CreateRoundedSprite()
     {
         int size = SpriteSize;

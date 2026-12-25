@@ -55,6 +55,11 @@ namespace Pawntom.Enemy.Core
         /// <summary>마지막 목적지에 도달했는가.</summary>
         bool HasArrived { get; }
 
+        /// <summary>
+        /// 문을 부수느라 서 있는가. 그동안 두뇌는 대상을 놓쳤다고 여기지 않는다. 문을 다루지 않는 적은 늘 false.
+        /// </summary>
+        bool IsBusyAtDoor { get; }
+
         /// <summary>현재 월드 좌표.</summary>
         Vector3 Position { get; }
 

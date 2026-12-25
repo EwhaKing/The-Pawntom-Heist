@@ -32,6 +32,10 @@ namespace Pawntom.Enemy.Authoring
         [Tooltip("이 개체가 걸어갈 경로. 개체마다 서로 다른 경로를 지정한다")]
         [SerializeField] private PatrolRoute _patrolRoute;
 
+        // 문을 열고 부수며 다니는 적(브루투스)이면 문이 없는 내비 표면까지의 거리. 아니면 문은 벽과 같다.
+        private Vector3? _doorFreeOffset;
+        private DoorwayEnemyMotor _doorMotor;
+
         // 그려 둔 경로 대신 반경으로 받은 순찰 지점(브루투스). 경로가 있으면 경로가 이긴다.
         private List<Vector3> _areaWaypoints;
 
@@ -110,6 +114,12 @@ namespace Pawntom.Enemy.Authoring
                 }
 
                 return;
+            }
+
+            // 문을 먼저 본다. 이 틱에 문이 열리거나 부서졌으면 두뇌가 바로 이어서 움직인다.
+            if (_doorMotor != null)
+            {
+                _doorMotor.Tick(deltaTime);
             }
 
             _brain.Tick(deltaTime);
@@ -231,8 +241,27 @@ namespace Pawntom.Enemy.Authoring
         {
             _patrolRoute = null;
             _areaWaypoints = NavMeshPatrolArea.Build(
-                center, radius, new EnemyRandomSequence(Random.Range(1, int.MaxValue)), EnemySafeZone.Registry);
+                center, radius, new EnemyRandomSequence(Random.Range(1, int.MaxValue)), EnemySafeZone.Registry,
+                _doorFreeOffset.GetValueOrDefault());
             ApplyPatrolRoute();
+        }
+
+        /// <summary>
+        /// 문을 다루게 한다(브루투스, GAME_DESIGN §3.3). 순찰 중에는 닫힌 문을 열고 지나가고, 추격 중에는 들이받아 부순다.
+        /// 순찰 지점을 정하기 전에 부른다. 상태 권한(호스트)에서만 부른다.
+        /// </summary>
+        /// <param name="doorFreeOffset">문이 없는 내비 표면이 얹혀 있는 자리까지의 거리.</param>
+        public void EnableDoors(Vector3 doorFreeOffset)
+        {
+            _doorFreeOffset = doorFreeOffset;
+            BuildBrain();
+            ApplyPatrolRoute();
+        }
+
+        /// <summary>문을 부수느라 서 있는가. 상태 권한에서만 참이 된다.</summary>
+        public bool IsBreachingDoor
+        {
+            get { return _doorMotor != null && _doorMotor.IsBusyAtDoor; }
         }
 
         /// <summary>
@@ -291,9 +320,19 @@ namespace Pawntom.Enemy.Authoring
             NavMeshWanderPointProvider wander =
                 new NavMeshWanderPointProvider(_settings.Investigate.WanderSampleDistance);
 
+            IEnemyMotor driver = motor;
+            _doorMotor = null;
+
+            if (_doorFreeOffset.HasValue)
+            {
+                NavMeshDoorRouter router = new NavMeshDoorRouter(
+                    _navMeshAgent, _doorFreeOffset.Value, EnemyDoorways.All, _settings.Movement.ReachHeight);
+                driver = _doorMotor = new DoorwayEnemyMotor(motor, router, _settings.Doors, IsChasing);
+            }
+
             _brain = new EnemyBrain(
                 _settings,
-                motor,
+                driver,
                 _sources,
                 _alertChannel,
                 _targetTracker,
@@ -568,6 +607,11 @@ namespace Pawntom.Enemy.Authoring
             }
 
             _targetTracker.Configure(_targetProvider);
+        }
+
+        private bool IsChasing()
+        {
+            return _brain != null && _brain.State == EnemyState.Chase;
         }
 
         private void ApplyPatrolRoute()

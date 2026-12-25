@@ -17,8 +17,9 @@ namespace Pawntom.Enemy.Adapters
         // 이보다 높거나 낮은 표면은 다른 층이다.
         private const float MaxHeightDifference = 1.5f;
 
-        // 지점끼리 반경의 이 비율만큼은 떨어뜨린다.
-        private const float SpacingRatio = 0.3f;
+        // 이보다 먼 두 지점은 이어 돌 일이 없다. 길을 재지 않고 어림값을 쓴다(맵 전체 순찰은 지점이 40개쯤이라 쌍이 천 개 가까이 된다).
+        private const float PairDistance = 28f;
+        private const float RoughDetour = 1.6f;
 
         // 걸어서 반경의 이 배를 넘으면 벽 너머다. 거기까지 돌아가느라 맡은 구역을 비우게 되므로 뺀다.
         private const float DetourRatio = 2f;
@@ -28,7 +29,9 @@ namespace Pawntom.Enemy.Adapters
         /// 갈 곳이 없으면 빈 목록이다 — 받은 쪽은 제자리를 지키면 된다.
         /// </summary>
         /// <param name="safeZone">들어가면 안 되는 구역(본부). null 이면 보지 않는다.</param>
-        public static List<Vector3> Build(Vector3 center, float radius, IEnemyRandom random, IEnemySafeZone safeZone)
+        /// <param name="pathOffset">길이를 잴 내비 표면까지의 거리. 문을 여는 적은 문이 없는 표면에서 잰다. 보통은 0.</param>
+        public static List<Vector3> Build(
+            Vector3 center, float radius, IEnemyRandom random, IEnemySafeZone safeZone, Vector3 pathOffset = default(Vector3))
         {
             List<Vector3> points = new List<Vector3>(EnemyPatrolArea.OuterCount + EnemyPatrolArea.InnerCount);
             NavMeshHit hit;
@@ -51,12 +54,12 @@ namespace Pawntom.Enemy.Adapters
                 if (!NavMesh.SamplePosition(candidates[i], out hit, SampleDistance, NavMesh.AllAreas) ||
                     Mathf.Abs(hit.position.y - origin.y) > MaxHeightDifference ||
                     (safeZone != null && safeZone.Contains(hit.position)) ||
-                    !EnemyPatrolArea.IsSpaced(points, hit.position, radius * SpacingRatio))
+                    !EnemyPatrolArea.IsSpaced(points, hit.position, EnemyPatrolArea.MinSpacing(radius)))
                 {
                     continue;
                 }
 
-                float walk = WalkLength(origin, hit.position, path);
+                float walk = WalkLength(origin + pathOffset, hit.position + pathOffset, path);
 
                 if (walk > radius * DetourRatio)
                 {
@@ -72,10 +75,10 @@ namespace Pawntom.Enemy.Adapters
                 points.Add(hit.position);
             }
 
-            return Arrange(points, first, path);
+            return Arrange(points, first, path, pathOffset);
         }
 
-        private static List<Vector3> Arrange(List<Vector3> points, int first, NavMeshPath path)
+        private static List<Vector3> Arrange(List<Vector3> points, int first, NavMeshPath path, Vector3 pathOffset)
         {
             int count = points.Count;
             float[,] lengths = new float[count, count];
@@ -84,7 +87,10 @@ namespace Pawntom.Enemy.Adapters
             {
                 for (int j = i + 1; j < count; j++)
                 {
-                    lengths[i, j] = lengths[j, i] = WalkLength(points[i], points[j], path);
+                    float straight = Vector3.Distance(points[i], points[j]);
+                    lengths[i, j] = lengths[j, i] = straight > PairDistance
+                        ? straight * RoughDetour
+                        : WalkLength(points[i] + pathOffset, points[j] + pathOffset, path);
                 }
             }
 

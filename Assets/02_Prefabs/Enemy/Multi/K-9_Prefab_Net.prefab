@@ -220,7 +220,7 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.5
-  m_Speed: 2
+  m_Speed: 1.1
   m_Acceleration: 30
   avoidancePriority: 50
   m_AngularSpeed: 540
@@ -258,9 +258,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Pawntom.Enemy::Pawntom.Enemy.Authoring.K9Agent
   _settings:
     _movement:
-      _patrolSpeed: 2
-      _chaseSpeed: 3.8
-      _investigateSpeed: 1.6
+      _patrolSpeed: 1.1
+      _chaseSpeed: 2.05
+      _investigateSpeed: 0.9
       _acceleration: 30
       _turnSpeedDegrees: 540
       _stopDistance: 1.1
@@ -309,6 +309,12 @@ MonoBehaviour:
       _angle: 55
       _glanceSeconds: 0.7
       _turnSpeedDegrees: 180
+    _doors:
+      _openDistance: 3.2
+      _standDistance: 1.15
+      _firstImpactSeconds: 0.55
+      _impactIntervalSeconds: 1
+      _turnSpeedDegrees: 540
   _patrolRoute: {fileID: 0}
   _targetProvider: {fileID: 0}
 --- !u!114 &4071431520428287656

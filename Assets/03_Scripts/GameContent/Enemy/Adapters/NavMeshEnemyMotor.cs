@@ -107,6 +107,12 @@ namespace Pawntom.Enemy.Adapters
         }
 
         /// <inheritdoc/>
+        public bool IsBusyAtDoor
+        {
+            get { return false; }
+        }
+
+        /// <inheritdoc/>
         public Vector3 Position
         {
             get { return _transform.position; }

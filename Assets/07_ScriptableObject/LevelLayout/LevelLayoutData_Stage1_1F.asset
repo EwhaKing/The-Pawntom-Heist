@@ -265,7 +265,7 @@ MonoBehaviour:
   - id: brutus_1
     position: {x: 25.389, y: 0, z: -58.853}
     yaw: 270
-    patrolRadius: 20
+    patrolRadius: 140
   _doors:
   - id: Gate_01
     position: {x: 43, y: 2.5, z: 25.5}

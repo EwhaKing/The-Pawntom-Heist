@@ -24,6 +24,17 @@ namespace Pawntom.Network.Tests
             Assert.AreEqual(expected, WallCommandRule.CheckTransition(command, unlocked, open, fieldAllowed));
         }
 
+        [TestCase(WallCommand.Unlock, false, false)]
+        [TestCase(WallCommand.FieldOpen, true, false)]
+        [TestCase(WallCommand.RemoteOpen, true, false)]
+        [TestCase(WallCommand.RemoteClose, true, true)]
+        public void CheckTransition_BrokenDoor_RefusesEveryCommand(WallCommand command, bool unlocked, bool open)
+        {
+            RequestVerdict verdict = WallCommandRule.CheckTransition(command, unlocked, open, true, true);
+            Assert.AreEqual(RequestVerdict.Destroyed, verdict);
+            Assert.IsNotNull(WallCommandRule.RejectMessage(command, verdict), "왜 안 되는지 알려 줘야 한다");
+        }
+
         [Test]
         public void Evaluate_SecondFieldOpenAfterFirstApplied_AlreadyApplied()
         {

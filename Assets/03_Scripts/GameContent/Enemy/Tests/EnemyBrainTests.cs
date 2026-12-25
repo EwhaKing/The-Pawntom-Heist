@@ -1970,6 +1970,14 @@ namespace Pawntom.Enemy.Tests
             get { return Arrived; }
         }
 
+        // 문을 부수는 중인 척. 기본은 문을 다루지 않는 적이다.
+        public bool BusyAtDoor;
+
+        public bool IsBusyAtDoor
+        {
+            get { return BusyAtDoor; }
+        }
+
         public Vector3 Position
         {
             get { return CurrentPosition; }

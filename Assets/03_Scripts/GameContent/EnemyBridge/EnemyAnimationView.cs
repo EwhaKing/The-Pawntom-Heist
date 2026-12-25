@@ -32,6 +32,10 @@ namespace Pawntom.EnemyBridge
         private static readonly int LocomotionHash = Animator.StringToHash("Locomotion");
         private static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
         private static readonly int AttackHash = Animator.StringToHash("Attack");
+        private static readonly int BreachHash = Animator.StringToHash("Breach");
+
+        // 이 안에 닫힌 문을 마주하고 멈춰 있으면 부수는 중이다(m).
+        private const float BreachReach = 2.4f;
 
         [SerializeField] private Animator animator;
 
@@ -49,6 +53,11 @@ namespace Pawntom.EnemyBridge
 
         [Tooltip("발밑 바닥을 찾는 최대 거리(m). 이보다 바닥이 멀면(공중·계단 끝) 맞추지 않는다")]
         [SerializeField, Min(0.01f)] private float groundSearchDistance = 0.4f;
+
+        [Tooltip("쫓다가 닫힌 문을 만나면 어깨로 들이받아 부순다(브루투스). 끄면 그 동작을 쓰지 않는다")]
+        [SerializeField] private bool breaksDoors;
+
+        private bool _breaching;
 
         private EnemyAgent _agent;
         private NetworkEnemyAgent _network;
@@ -156,7 +165,59 @@ namespace Pawntom.EnemyBridge
             }
 
             UpdateLocomotion(deltaTime);
+            UpdateBreach();
             UpdateAttack(deltaTime);
+        }
+
+        private void UpdateBreach()
+        {
+            if (!breaksDoors || animator == null)
+            {
+                return;
+            }
+
+            // 부수는 중인지는 상태 권한만 안다. 다른 피어는 눈에 보이는 것으로 판단한다 —
+            // 쫓던 적이 닫힌 문을 마주하고 멈춰 섰다면 부수는 중이다. 네트워크 값을 하나 더 쓰지 않으려는 것이다.
+            bool known = _network == null || _network.HasStateAuthority;
+            bool breaching = known ? _agent != null && _agent.IsBreachingDoor : FacesClosedDoor();
+
+            if (breaching != _breaching)
+            {
+                _breaching = breaching;
+                animator.SetBool(BreachHash, breaching);
+            }
+        }
+
+        private bool FacesClosedDoor()
+        {
+            if (CurrentState() != EnemyState.Chase || _shownSpeed > (_breaching ? 1.2f : 0.5f))
+            {
+                return false;
+            }
+
+            IReadOnlyList<IEnemyDoorway> doors = EnemyDoorways.All;
+
+            for (int i = 0; i < doors.Count; i++)
+            {
+                if (doors[i].IsPassable)
+                {
+                    continue;
+                }
+
+                Vector3 through = doors[i].Through;
+                Vector3 offset = doors[i].Center - transform.position;
+                offset.y = 0f;
+                float ahead = Vector3.Dot(offset, through);
+                float beside = (offset - through * ahead).magnitude;
+
+                if (Mathf.Abs(ahead) <= BreachReach && beside <= doors[i].HalfWidth &&
+                    Vector3.Dot(transform.forward, through * Mathf.Sign(ahead)) > 0.7f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void LateUpdate()

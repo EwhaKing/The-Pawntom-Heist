@@ -285,6 +285,39 @@ namespace Pawntom.Enemy.Core
     }
 
     /// <summary>
+    /// 닫힌 문을 다루는 적(브루투스)의 수치. 문을 다루지 않는 K-9 은 쓰지 않는다.
+    /// 몇 번을 버티는지는 문이 정한다.
+    /// </summary>
+    [Serializable]
+    public class EnemyDoorSettings
+    {
+        [Tooltip("순찰 중 닫힌 문에 이만큼 다가오면 문을 연다(m). 걸어가는 동안 다 열려야 멈칫하지 않는다")]
+        [SerializeField, Min(0.5f)] private float _openDistance = 3.2f;
+
+        [Tooltip("문을 들이받을 때 서는 거리(m)")]
+        [SerializeField, Min(0.5f)] private float _standDistance = 1.45f;
+
+        [Tooltip("문 앞에 선 뒤 첫 충돌까지의 시간(초). 들이받는 동작에서 어깨가 닿는 순간과 같아야 한다")]
+        [SerializeField, Min(0.05f)] private float _firstImpactSeconds = 0.55f;
+
+        [Tooltip("충돌 간격(초). 기획 §3.3: 3초간 3회")]
+        [SerializeField, Min(0.1f)] private float _impactIntervalSeconds = 1f;
+
+        [Tooltip("문을 향해 몸을 돌리는 속도(도/초)")]
+        [SerializeField, Min(30f)] private float _turnSpeedDegrees = 540f;
+
+        public float OpenDistance { get { return _openDistance; } }
+
+        public float StandDistance { get { return _standDistance; } }
+
+        public float FirstImpactSeconds { get { return _firstImpactSeconds; } }
+
+        public float ImpactIntervalSeconds { get { return _impactIntervalSeconds; } }
+
+        public float TurnSpeedDegrees { get { return _turnSpeedDegrees; } }
+    }
+
+    /// <summary>
     /// K-9 한 마리의 수치 설정.
     /// <para>
     /// 별도 애셋 파일 없이 인스펙터에서 개체마다 다른 값을 줄 수 있도록
@@ -312,8 +345,12 @@ namespace Pawntom.Enemy.Core
         [SerializeField] private EnemyTraceSettings _trace = new EnemyTraceSettings();
         [SerializeField] private EnemyAttackSettings _attack = new EnemyAttackSettings();
         [SerializeField] private EnemyLookAroundSettings _lookAround = new EnemyLookAroundSettings();
+        [SerializeField] private EnemyDoorSettings _doors = new EnemyDoorSettings();
 
         public EnemyLookAroundSettings LookAround { get { return _lookAround; } }
+
+        /// <summary>문을 열고 부수는 적(브루투스)의 수치.</summary>
+        public EnemyDoorSettings Doors { get { return _doors; } }
 
         public EnemyMovementSettings Movement { get { return _movement; } }
 

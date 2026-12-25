@@ -887,6 +887,15 @@ namespace Pawntom.Enemy.Core
                 return Pursue(_snapshot.SightPosition, deltaTime);
             }
 
+            // 문을 부수느라 서 있는 동안에는 보이지 않는 것이 당연하다. 놓친 시간을 세지 않고,
+            // 다 부순 뒤에는 방금 놓친 것처럼 다시 쫓는다(유예가 처음부터 다시 돈다).
+            if (_motor.IsBusyAtDoor)
+            {
+                _lostSightTimer = 0f;
+                _predicting = false;
+                return false;
+            }
+
             _lostSightTimer += deltaTime;
 
             // 전환 8: 5초 이상 시야 소실 → Investigate.

@@ -246,6 +246,15 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
             }
         }
 
+        if (targetWall.IsBroken)
+        {
+            InteractPrompt.Flash(
+                Pawntom.Network.WallCommandRule.RejectMessage(
+                    Pawntom.Network.WallCommand.RemoteClose, Pawntom.Network.RequestVerdict.Destroyed),
+                InteractPrompt.WarningColor);
+            return;
+        }
+
         // 해금되지 않은 벽이면 클릭 시 해킹 미니게임 실행
         if (!targetWall.IsUnlocked)
         {
@@ -359,6 +368,16 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
             return;
         }
 
+        ShowCross(targetWall.IsBroken);
+
+        if (targetWall.IsBroken)
+        {
+            // 브루투스가 부순 격벽: 파랑으로 굳고 X 를 얹는다. 더는 조작할 수 없다(GAME_DESIGN §3.4).
+            wallImage.color = unlockedColor;
+            SetOverlays(false, false);
+            return;
+        }
+
         if (!targetWall.IsUnlocked)
         {
             wallImage.color = hackingLockedColor;
@@ -387,6 +406,32 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
         // 해금된 격벽은 닫혀 있어도 파랑이다(잠김만 빨강, 열림만 초록).
         wallImage.color = unlockedColor;
         SetOverlays(false, false);
+    }
+
+    private Image _crossImage;
+
+    private void ShowCross(bool show)
+    {
+        if (_crossImage == null)
+        {
+            if (!show)
+            {
+                return;
+            }
+
+            GameObject cross = new GameObject("BrokenCross", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            cross.layer = wallImage.gameObject.layer;
+
+            RectTransform rect = (RectTransform)cross.transform;
+            rect.SetParent(wallImage.rectTransform, false);
+            rect.sizeDelta = new Vector2(lockIconSize, lockIconSize);
+
+            _crossImage = cross.GetComponent<Image>();
+            _crossImage.sprite = RoundedShapes.CrossSprite;
+            _crossImage.raycastTarget = false;
+        }
+
+        _crossImage.gameObject.SetActive(show);
     }
 
     private void SetOverlays(bool showOpenBar, bool showLock)

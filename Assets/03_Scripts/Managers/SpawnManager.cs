@@ -627,6 +627,12 @@ public class SpawnManager : MonoBehaviour
                     return;
                 }
 
+                // 닫힌 문을 열고(순찰) 부수며(추격) 다닌다. 문이 없는 셈 친 길에서 순찰 지점을 고르므로 먼저 켠다.
+                if (DoorFreeNavMesh.Ensure())
+                {
+                    agent.EnableDoors(DoorFreeNavMesh.Offset);
+                }
+
                 agent.SetPatrolArea(position, patrolRadius);
             }
         );

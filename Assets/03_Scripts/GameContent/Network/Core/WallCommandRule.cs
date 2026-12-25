@@ -17,7 +17,7 @@ namespace Pawntom.Network
     }
 
     /// <summary>
-    /// GAME_DESIGN §3.4 격벽 상태 머신의 요청 판정. Destroyed(브루투스)는 아직 구현되지 않았다.
+    /// GAME_DESIGN §3.4 격벽 상태 머신의 요청 판정. 브루투스가 부순 격벽(Destroyed)은 어떤 요청도 받지 않는다.
     /// </summary>
     public static class WallCommandRule
     {
@@ -27,8 +27,14 @@ namespace Pawntom.Network
             return command == WallCommand.FieldOpen;
         }
 
-        public static RequestVerdict CheckTransition(WallCommand command, bool unlocked, bool open, bool fieldOpenAllowed)
+        public static RequestVerdict CheckTransition(
+            WallCommand command, bool unlocked, bool open, bool fieldOpenAllowed, bool broken = false)
         {
+            if (broken)
+            {
+                return RequestVerdict.Destroyed;
+            }
+
             switch (command)
             {
                 case WallCommand.Unlock:
@@ -64,10 +70,11 @@ namespace Pawntom.Network
             }
         }
 
-        public static RequestVerdict Evaluate(WallCommand command, bool unlocked, bool open, bool fieldOpenAllowed, in RequesterFacts requester)
+        public static RequestVerdict Evaluate(
+            WallCommand command, bool unlocked, bool open, bool fieldOpenAllowed, in RequesterFacts requester, bool broken = false)
         {
             return HostRequestRule.Combine(requester,
-                CheckTransition(command, unlocked, open, fieldOpenAllowed),
+                CheckTransition(command, unlocked, open, fieldOpenAllowed, broken),
                 IsField(command) ? RequestVerdict.OutOfRange : RequestVerdict.NotAtTerminal);
         }
 
@@ -95,6 +102,9 @@ namespace Pawntom.Network
                     return IsField(command)
                         ? "이 격벽은 현장에서 열 수 없습니다. 본부에서 열어야 합니다."
                         : "이 격벽은 조작할 수 없습니다.";
+
+                case RequestVerdict.Destroyed:
+                    return "부서진 격벽입니다. 더는 여닫을 수 없습니다.";
 
                 default:
                     return null;
