@@ -460,24 +460,35 @@ public sealed class GameSfx : MonoBehaviour
 
     private void FindEar()
     {
-        if (_listener == null || !_listener.isActiveAndEnabled)
-        {
-            if (Time.unscaledTime < _nextListenerSearch)
-            {
-                HasEar = _listener != null;
-                return;
-            }
+        bool listening = _listener != null && _listener.isActiveAndEnabled;
 
+        if (!listening && Time.unscaledTime >= _nextListenerSearch)
+        {
             _nextListenerSearch = Time.unscaledTime + 0.25f;
-            _listener = FindFirstObjectByType<AudioListener>();
+            _listener = FindListener();
+            listening = _listener != null;
         }
 
-        HasEar = _listener != null;
+        HasEar = listening;
 
-        if (HasEar)
+        if (listening)
         {
             Ear = _listener.transform.position;
         }
+    }
+
+    // 다른 플레이어의 카메라에도 꺼진 리스너가 붙어 있다. 켜져 있는 것만 내 귀다.
+    private static AudioListener FindListener()
+    {
+        foreach (AudioListener listener in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+        {
+            if (listener.isActiveAndEnabled)
+            {
+                return listener;
+            }
+        }
+
+        return null;
     }
 
     private void CheckWalls(Voice voice)

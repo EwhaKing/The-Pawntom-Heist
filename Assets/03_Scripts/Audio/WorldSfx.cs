@@ -443,7 +443,12 @@ public sealed class WorldSfx : MonoBehaviour
 
     private void HandleItemDropped(NetworkItem item)
     {
-        // 금고가 열리며 나타난 캣닢은 떨어진 것이 아니다.
+        // 늦게 들어왔을 때 이미 바닥에 있던 것과, 금고가 열리며 나타난 캣닢은 지금 떨어진 것이 아니다.
+        if (!_scanned || Time.time < _listenFrom)
+        {
+            return;
+        }
+
         if (_vault != null && (item.transform.position - _vault.transform.position).sqrMagnitude < 1f)
         {
             return;
