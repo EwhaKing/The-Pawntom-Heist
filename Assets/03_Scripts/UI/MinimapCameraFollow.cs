@@ -19,6 +19,20 @@ public class MinimapCameraFollow : MonoBehaviour
     [Header("Camera Settings")]
     [SerializeField] private float height = 30f;
 
+    // 미니맵 가운데에서 가장자리까지 보이는 거리(m). 튜토리얼·맵 씬이 같은 축척이 되도록 여기서만 정한다.
+    private const float ViewRadius = 8f;
+
+    private void Awake()
+    {
+        Camera cam = GetComponent<Camera>();
+
+        if (cam != null)
+        {
+            cam.orthographic = true;
+            cam.orthographicSize = ViewRadius;
+        }
+    }
+
     /// <summary>
     /// 미니맵 카메라가 따라갈 대상을 설정
     /// 로컬 플레이어가 Spawn된 후 호출

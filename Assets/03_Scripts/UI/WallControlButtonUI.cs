@@ -142,6 +142,60 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
     /// <summary>이 버튼이 조작하는 실제 격벽.</summary>
     public ControllableWall TargetWall => targetWall;
 
+    // ── 지도 가림막(MapHiddenSpace): 안 열린 곳의 격벽은 숨기고 조작을 막는다.
+    private CanvasGroup _mapHideGroup;
+    private bool _hiddenByMap;
+    private bool _doorSidesReady;
+    private bool _doorSidesValid;
+    private Vector3 _doorSideA;
+    private Vector3 _doorSideB;
+
+    /// <summary>격벽 양쪽이 모두 아직 안 열린(가려진) 공간인가.</summary>
+    public bool IsHiddenByMap
+    {
+        get
+        {
+            if (targetWall == null)
+            {
+                return false;
+            }
+
+            if (!_doorSidesReady)
+            {
+                _doorSidesReady = true;
+                _doorSidesValid = MapHiddenSpace.TryGetDoorSides(targetWall, out _doorSideA, out _doorSideB);
+            }
+
+            return _doorSidesValid && MapHiddenSpace.IsDoorHidden(_doorSideA, _doorSideB);
+        }
+    }
+
+    private void LateUpdate()
+    {
+        bool hidden = IsHiddenByMap;
+
+        if (_mapHideGroup != null && hidden == _hiddenByMap)
+        {
+            return;
+        }
+
+        _hiddenByMap = hidden;
+
+        if (_mapHideGroup == null)
+        {
+            _mapHideGroup = GetComponent<CanvasGroup>();
+
+            if (_mapHideGroup == null)
+            {
+                _mapHideGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+        }
+
+        _mapHideGroup.alpha = hidden ? 0f : 1f;
+        _mapHideGroup.interactable = !hidden;
+        _mapHideGroup.blocksRaycasts = !hidden;
+    }
+
     private void OnEnable()
     {
         RefreshUI();
@@ -181,6 +235,11 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
         if (isHacking)
         {
             Debug.Log("[WallControlButtonUI] 이미 해킹 진행 중입니다.");
+            return;
+        }
+        if (IsHiddenByMap)
+        {
+            Debug.Log("[WallControlButtonUI] 아직 열리지 않은 구역의 격벽입니다.");
             return;
         }
 
