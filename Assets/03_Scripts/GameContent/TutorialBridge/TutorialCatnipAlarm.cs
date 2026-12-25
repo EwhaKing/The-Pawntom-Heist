@@ -14,15 +14,13 @@ namespace Pawntom.TutorialBridge
     /// <para>
     /// 붉은 화면은 런타임에 만든 전역 Volume(색상 필터 + 비네트 + 블룸)이다. 플레이어 카메라는 평소에
     /// 후처리를 꺼 두므로, 경보가 시작될 때만 켜고 끝나면(<see cref="Stop"/>/파괴) 원래대로 돌려 둔다.
-    /// 사이렌 소리는 에셋 없이 코드로 합성한다(<see cref="TutorialSfxSynth"/> 와 같은 방식).
+    /// 경보음과 금고가 깨지는 소리는 본편과 같은 녹음을 쓴다(<see cref="GameSfx"/>).
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("Pawntom/Tutorial/Tutorial Catnip Alarm")]
     public sealed class TutorialCatnipAlarm : MonoBehaviour
     {
-        private const int SirenSampleRate = 22050;
-
         [Header("부술 금고")]
         [Tooltip("경보와 함께 부서져 사라질 금고 루트(TutorialVault_Main)")]
         [SerializeField] private GameObject vaultRoot;
@@ -40,17 +38,16 @@ namespace Pawntom.TutorialBridge
         [SerializeField, Range(0f, 1f)] private float pulseMinWeight = 0.62f;
         [SerializeField, Min(0.1f)] private float fadeInSeconds = 0.7f;
 
-        [Header("사이렌")]
-        [SerializeField, Range(0f, 1f)] private float sirenVolume = 0.32f;
-        [Tooltip("사이렌이 한 번 올라갔다 내려오는 길이(초). 화면 깜박임도 이 주기를 따른다")]
+        [Header("경보음")]
+        [SerializeField, Range(0f, 1f)] private float alarmLevel = 1f;
+        [Tooltip("붉은 화면이 한 번 밝아졌다 어두워지는 길이(초)")]
         [SerializeField, Min(0.5f)] private float sirenCycleSeconds = 2.4f;
 
         private bool _triggered;
         private bool _stopped;
         private Volume _volume;
         private VolumeProfile _profile;
-        private AudioSource _siren;
-        private AudioClip _sirenClip;
+        private SfxLoop _siren;
         private UniversalAdditionalCameraData _cameraData;
         private bool _cameraPostWas;
         private Renderer[] _vaultRenderers;
@@ -181,7 +178,7 @@ namespace Pawntom.TutorialBridge
         private IEnumerator RunAlarm()
         {
             BuildVolume();
-            StartSiren();
+            _siren = GameSfx.Loop(SfxId.AlarmLoop, Vector3.zero, 0f, 0.05f);
 
             float start = Time.unscaledTime;
             float fade = 0f;
@@ -191,7 +188,6 @@ namespace Pawntom.TutorialBridge
                 float t = Time.unscaledTime - start;
                 fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime / fadeInSeconds);
 
-                // 사이렌이 가장 높을 때(주기의 절반) 가장 밝다.
                 float wave = 0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * t / sirenCycleSeconds);
                 float weight = Mathf.Lerp(pulseMinWeight, 1f, wave);
 
@@ -200,10 +196,7 @@ namespace Pawntom.TutorialBridge
                     _volume.weight = weight * Mathf.SmoothStep(0f, 1f, fade);
                 }
 
-                if (_siren != null)
-                {
-                    _siren.volume = sirenVolume * fade * GameAudioVolume.Sfx;
-                }
+                _siren.SetLevel(alarmLevel * fade);
 
                 yield return null;
             }
@@ -218,10 +211,7 @@ namespace Pawntom.TutorialBridge
                     _volume.weight *= k;
                 }
 
-                if (_siren != null)
-                {
-                    _siren.volume = sirenVolume * k * GameAudioVolume.Sfx;
-                }
+                _siren.SetLevel(alarmLevel * k);
 
                 yield return null;
             }
@@ -315,63 +305,8 @@ namespace Pawntom.TutorialBridge
                 _profile = null;
             }
 
-            if (_siren != null)
-            {
-                _siren.Stop();
-                Destroy(_siren);
-                _siren = null;
-            }
-
-            if (_sirenClip != null)
-            {
-                Destroy(_sirenClip);
-                _sirenClip = null;
-            }
-        }
-
-        // ───────── 사이렌 합성 ─────────
-
-        private void StartSiren()
-        {
-            _sirenClip = BuildSirenClip(sirenCycleSeconds);
-            _siren = gameObject.AddComponent<AudioSource>();
-            _siren.clip = _sirenClip;
-            _siren.loop = true;
-            _siren.playOnAwake = false;
-            _siren.spatialBlend = 0f;
-            _siren.volume = 0f;
-            _siren.Play();
-        }
-
-        /// <summary>650~1100Hz 를 사인 곡선으로 오르내리는 경보음. 한 주기가 정확히 정수 파장이라 이음매 소리가 없다.</summary>
-        private static AudioClip BuildSirenClip(float cycleSeconds)
-        {
-            int count = Mathf.RoundToInt(cycleSeconds * SirenSampleRate);
-            float[] data = new float[count];
-            float[] phase = new float[count];
-
-            double total = 0.0;
-            for (int i = 0; i < count; i++)
-            {
-                float t = (float)i / count;
-                float freq = 650f + 450f * (0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * t));
-                phase[i] = (float)total;
-                total += 2.0 * Mathf.PI * freq / SirenSampleRate;
-            }
-
-            double cycles = System.Math.Max(1.0, System.Math.Round(total / (2.0 * Mathf.PI)));
-            float scale = (float)(cycles * 2.0 * Mathf.PI / total);
-
-            for (int i = 0; i < count; i++)
-            {
-                float p = phase[i] * scale;
-                float s = Mathf.Sin(p) + 0.38f * Mathf.Sin(2f * p) + 0.18f * Mathf.Sin(3f * p);
-                data[i] = (float)System.Math.Tanh(s * 0.9f) * 0.7f;
-            }
-
-            AudioClip clip = AudioClip.Create("CatnipSiren", count, 1, SirenSampleRate, false);
-            clip.SetData(data, 0);
-            return clip;
+            _siren.Stop(0.1f);
+            _siren = default;
         }
 
         // ───────── 금고 파괴 ─────────
@@ -413,6 +348,7 @@ namespace Pawntom.TutorialBridge
             }
 
             SpawnFlash(bounds.center);
+            GameSfx.PlayAt(SfxId.DoorBreakSteel, bounds.center);
             SpawnDebris(bounds, debrisMaterial);
             StartleLocalPlayer();
             // 부수지만 지우지 않는다 - 죽어서 이 미션으로 돌아오면 되살려야 한다.

@@ -24,6 +24,7 @@ GameObject:
   - component: {fileID: 6297219728179880082}
   - component: {fileID: 7247842791666551067}
   - component: {fileID: 968540242082058343}
+  - component: {fileID: 8993454247589239012}
   m_Layer: 0
   m_Name: Brutus
   m_TagString: Untagged
@@ -372,6 +373,30 @@ MonoBehaviour:
   _runAngle: 11
   _runSpeed: 4
   _runLift: 6
+--- !u!114 &8993454247589239012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3379063890363750846}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2fa9efb67b92ab479abcfb55c24c6fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Pawntom.EnemyBridge.EnemyVoice
+  step: 90
+  spot: 92
+  chase: 91
+  sniff: 91
+  call: 92
+  attack: 68
+  hurt: 91
+  leftFoot: 0.34
+  rightFoot: 0.83
+  carpetStep: 0.7
+  patrolEvery: {x: 12, y: 24}
+  chaseEvery: {x: 3, y: 5.5}
 --- !u!1 &3651183076043831081
 GameObject:
   m_ObjectHideFlags: 0

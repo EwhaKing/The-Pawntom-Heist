@@ -8,9 +8,9 @@ using UnityEngine.UI;
 /// <list type="bullet">
 /// <item>화면 가장자리 붉은 번쩍임(맞은 양이 클수록 진하게) + 체력이 낮으면 은은한 붉은 맥박</item>
 /// <item>1인칭 카메라 흔들림(위치만 — 시점 회전은 PlayerController 가 매 틱 덮어쓴다)</item>
-/// <item>짧은 타격음(코드로 합성 — 별도 사운드 애셋이 없다)</item>
+/// <item>고양이의 짧은 비명(<see cref="SfxId.CatHurt"/>). 물거나 때리는 소리는 적이 낸다</item>
 /// </list>
-/// 씬·프리팹을 고치지 않도록 화면 덮개와 소리는 실행 중에 만든다. Update 에서 할당하지 않는다.
+/// 씬·프리팹을 고치지 않도록 화면 덮개는 실행 중에 만든다. Update 에서 할당하지 않는다.
 /// </summary>
 public class PlayerHitFeedback : MonoBehaviour
 {
@@ -24,8 +24,6 @@ public class PlayerHitFeedback : MonoBehaviour
 
     private RawImage _overlay;
     private Texture2D _vignette;
-    private AudioSource _audio;
-    private AudioClip _hitClip;
 
     private float _flash;
     private float _lowHealthWeight;
@@ -39,11 +37,6 @@ public class PlayerHitFeedback : MonoBehaviour
     {
         Instance = this;
         BuildOverlay();
-
-        _audio = gameObject.AddComponent<AudioSource>();
-        _audio.playOnAwake = false;
-        _audio.spatialBlend = 0f;
-        _hitClip = CreateHitClip();
     }
 
     /// <summary>내 화면의 연출. 피격이 아닌 연출(금고가 깨질 때 놀람 등)이 화면 흔들림만 빌려 쓴다.</summary>
@@ -84,11 +77,6 @@ public class PlayerHitFeedback : MonoBehaviour
 
         DestroyChromaVolume();
 
-        if (_hitClip != null)
-        {
-            Destroy(_hitClip);
-        }
-
         if (_overlay != null)
         {
             Destroy(_overlay.canvas.gameObject);
@@ -113,11 +101,7 @@ public class PlayerHitFeedback : MonoBehaviour
 
         _flash = Mathf.Max(_flash, Mathf.Lerp(0.45f, 0.85f, severity * 3f));
 
-        if (_hitClip != null)
-        {
-            _audio.pitch = Random.Range(0.92f, 1.06f);
-            _audio.PlayOneShot(_hitClip, 0.9f * GameAudioVolume.Sfx);
-        }
+        GameSfx.Play(SfxId.CatHurt, Mathf.Lerp(0.75f, 1f, severity * 3f));
 
         if (_shakeTarget != null)
         {
@@ -333,39 +317,5 @@ public class PlayerHitFeedback : MonoBehaviour
         texture.SetPixels32(pixels);
         texture.Apply(false, true);
         return texture;
-    }
-
-    /// <summary>둔탁한 저음 쿵 + 짧게 할퀴는 잡음. 0.22초.</summary>
-    private static AudioClip CreateHitClip()
-    {
-        const int sampleRate = 44100;
-        int length = (int)(sampleRate * 0.22f);
-        float[] data = new float[length];
-        System.Random random = new System.Random(7);
-        float phase = 0f;
-        float noise = 0f;
-
-        for (int i = 0; i < length; i++)
-        {
-            float t = (float)i / sampleRate;
-
-            // 120Hz → 55Hz 로 떨어지는 저음 몸통
-            float frequency = Mathf.Lerp(120f, 55f, t / 0.22f);
-            phase += 2f * Mathf.PI * frequency / sampleRate;
-            float thump = Mathf.Sin(phase) * Mathf.Exp(-t * 18f);
-
-            // 앞부분만 짧게 섞이는 거친 잡음(저역 통과로 부드럽게)
-            float white = (float)(random.NextDouble() * 2.0 - 1.0);
-            noise += (white - noise) * 0.35f;
-            float scratch = noise * Mathf.Exp(-t * 45f) * 0.6f;
-
-            float attack = Mathf.Clamp01(t / 0.004f);
-            data[i] = Mathf.Clamp((thump * 0.9f + scratch) * attack, -1f, 1f);
-        }
-
-        AudioClip clip = AudioClip.Create("PlayerHit", length, 1, sampleRate, false);
-        clip.SetData(data, 0);
-        clip.hideFlags = HideFlags.DontSave;
-        return clip;
     }
 }

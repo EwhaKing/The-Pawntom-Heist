@@ -21,7 +21,7 @@ namespace Pawntom.TutorialBridge
     /// <item><see cref="TutorialSequencer"/>(순수 C#): 무엇을 언제 말할지.</item>
     /// <item><see cref="TutorialSignalProbe"/>: 게임 상태 → 신호.</item>
     /// <item>뷰(대화창·키 안내·무전 아이콘·캐스팅 바·정산·눈꺼풀): 코드로 만든 UI.</item>
-    /// <item><see cref="TutorialAudio"/>: 합성 효과음.</item>
+    /// <item><see cref="TutorialAudio"/>: 무전·자막·심장 소리.</item>
     /// </list>
     ///
     /// <para>

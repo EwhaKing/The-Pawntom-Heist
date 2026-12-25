@@ -275,10 +275,12 @@ public class MarketUI : MonoBehaviour
         if (totalPrice > currentMoney)
         {
             Debug.Log($"[MarketUI] 돈이 부족합니다. Total={totalPrice}, Money={currentMoney}");
+            GameSfx.Play(SfxId.UiError);
             return;
         }
 
         currentMoney -= totalPrice;
+        GameSfx.Play(SfxId.UiBuy);
 
         List<int> purchasedIndexes = new List<int>(selectedSlotIndexes);
 

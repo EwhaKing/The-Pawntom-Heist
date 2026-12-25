@@ -35,6 +35,14 @@ public sealed class DoorBreakView : MonoBehaviour
     [Tooltip("부서질 때 이는 먼지와 파편")]
     [SerializeField] private ParticleSystem breakDust;
 
+    [Tooltip("철문인가(소리를 고른다)")]
+    [SerializeField] private bool steel;
+
+    public bool IsSteel => steel;
+
+    /// <summary>마지막으로 들이받힌 문의 한가운데(소리가 나는 자리).</summary>
+    public Vector3 Center { get; private set; }
+
     private DoorWreck _wreck;
     private Flight[] _flights;
     private int _hits;
@@ -133,6 +141,7 @@ public sealed class DoorBreakView : MonoBehaviour
         }
 
         Vector3 impact = center + Vector3.up * ImpactHeight;
+        Center = impact;
 
         if (newBreak)
         {

@@ -4218,6 +4218,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &33803971
 GameObject:
   m_ObjectHideFlags: 0
@@ -5335,6 +5336,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5500859681370898302, guid: 7ae3ff2c5f33bbc49b15e4d5baae076e, type: 3}
   hitDust: {fileID: 2972430699828087692, guid: 854a9fe22da75b8498e491dacd4456a4, type: 3}
   breakDust: {fileID: 5708910754522898181, guid: 418de91f5c2e88e4fa531ebc739fb48d, type: 3}
+  steel: 1
 --- !u!1 &38879837
 GameObject:
   m_ObjectHideFlags: 0
@@ -10664,6 +10666,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &70343496
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -11366,6 +11369,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 2160455998559982466, guid: 6e04b647ccc35d94aacdcf4017f0010d, type: 3}
   hitDust: {fileID: 2972430699828087692, guid: 854a9fe22da75b8498e491dacd4456a4, type: 3}
   breakDust: {fileID: 5708910754522898181, guid: 418de91f5c2e88e4fa531ebc739fb48d, type: 3}
+  steel: 1
 --- !u!1 &73958542
 GameObject:
   m_ObjectHideFlags: 0
@@ -16797,6 +16801,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 4490099077043069628, guid: 298c6d5d520721542ac3e74dc79b77f7, type: 3}
   hitDust: {fileID: 2972430699828087692, guid: 854a9fe22da75b8498e491dacd4456a4, type: 3}
   breakDust: {fileID: 5708910754522898181, guid: 418de91f5c2e88e4fa531ebc739fb48d, type: 3}
+  steel: 1
 --- !u!1001 &110361002
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17609,6 +17614,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 8292707145676132668, guid: 63e5364e632edd248bf9047f7388e833, type: 3}
   hitDust: {fileID: 2972430699828087692, guid: 854a9fe22da75b8498e491dacd4456a4, type: 3}
   breakDust: {fileID: 5708910754522898181, guid: 418de91f5c2e88e4fa531ebc739fb48d, type: 3}
+  steel: 1
 --- !u!1 &115936970
 GameObject:
   m_ObjectHideFlags: 0
@@ -21871,6 +21877,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &156833141
 GameObject:
   m_ObjectHideFlags: 0
@@ -22532,6 +22539,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 1459012982511892334, guid: ea368f12ec22dc7478524eb3f960a6f0, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &162234178
 GameObject:
   m_ObjectHideFlags: 0
@@ -33778,6 +33786,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &249981907
 GameObject:
   m_ObjectHideFlags: 0
@@ -37284,6 +37293,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &287456770
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -44174,6 +44184,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 8679116563673458212, guid: 5ba18c4ca5d83bf49b0a5ce526514301, type: 3}
   hitDust: {fileID: 2972430699828087692, guid: 854a9fe22da75b8498e491dacd4456a4, type: 3}
   breakDust: {fileID: 5708910754522898181, guid: 418de91f5c2e88e4fa531ebc739fb48d, type: 3}
+  steel: 1
 --- !u!1 &330568691
 GameObject:
   m_ObjectHideFlags: 0
@@ -47731,6 +47742,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &363659157
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -69140,6 +69152,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &533133647
 GameObject:
   m_ObjectHideFlags: 0
@@ -81729,6 +81742,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &643294774
 GameObject:
   m_ObjectHideFlags: 0
@@ -86561,6 +86575,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 2160455998559982466, guid: 6e04b647ccc35d94aacdcf4017f0010d, type: 3}
   hitDust: {fileID: 2972430699828087692, guid: 854a9fe22da75b8498e491dacd4456a4, type: 3}
   breakDust: {fileID: 5708910754522898181, guid: 418de91f5c2e88e4fa531ebc739fb48d, type: 3}
+  steel: 1
 --- !u!1 &677848873
 GameObject:
   m_ObjectHideFlags: 0
@@ -88714,6 +88729,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 4490099077043069628, guid: 298c6d5d520721542ac3e74dc79b77f7, type: 3}
   hitDust: {fileID: 2972430699828087692, guid: 854a9fe22da75b8498e491dacd4456a4, type: 3}
   breakDust: {fileID: 5708910754522898181, guid: 418de91f5c2e88e4fa531ebc739fb48d, type: 3}
+  steel: 1
 --- !u!1001 &696985101
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -90784,6 +90800,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 8292707145676132668, guid: 63e5364e632edd248bf9047f7388e833, type: 3}
   hitDust: {fileID: 2972430699828087692, guid: 854a9fe22da75b8498e491dacd4456a4, type: 3}
   breakDust: {fileID: 5708910754522898181, guid: 418de91f5c2e88e4fa531ebc739fb48d, type: 3}
+  steel: 1
 --- !u!1001 &711745496
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -90974,6 +90991,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 2984881601613984510, guid: 3ae08c9cedff6b24899da133572c12ad, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &712738803
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -91164,6 +91182,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 1459012982511892334, guid: ea368f12ec22dc7478524eb3f960a6f0, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &712892465
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -92775,6 +92794,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 1459012982511892334, guid: ea368f12ec22dc7478524eb3f960a6f0, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &728073325
 GameObject:
   m_ObjectHideFlags: 0
@@ -93885,6 +93905,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &737043581
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -108571,6 +108592,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 1459012982511892334, guid: ea368f12ec22dc7478524eb3f960a6f0, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &851701990
 GameObject:
   m_ObjectHideFlags: 0
@@ -125099,6 +125121,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 1459012982511892334, guid: ea368f12ec22dc7478524eb3f960a6f0, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &999995809
 GameObject:
   m_ObjectHideFlags: 0
@@ -125847,6 +125870,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &1004843080
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -129009,6 +129033,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &1027821020
 GameObject:
   m_ObjectHideFlags: 0
@@ -151439,6 +151464,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &1199825827
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -156296,6 +156322,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &1237307454
 GameObject:
   m_ObjectHideFlags: 0
@@ -196564,6 +196591,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &1568583057
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -223229,6 +223257,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &1790765791
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -225326,6 +225355,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 2984881601613984510, guid: 3ae08c9cedff6b24899da133572c12ad, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &1807965736
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -234253,6 +234283,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &1870546127
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -242220,6 +242251,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &1929268817
 GameObject:
   m_ObjectHideFlags: 0
@@ -251851,6 +251883,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &2001068472
 GameObject:
   m_ObjectHideFlags: 0
@@ -257933,6 +257966,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1 &2045165749
 GameObject:
   m_ObjectHideFlags: 0
@@ -262487,6 +262521,7 @@ MonoBehaviour:
   wreckPrefab: {fileID: 5138552792142640954, guid: fafa69a89fb4eb04a91cd354b6483b28, type: 3}
   hitDust: {fileID: 6822774166673414674, guid: 04b6630fe6a81b8459cfd8610d21e02c, type: 3}
   breakDust: {fileID: 1044910113086485054, guid: 9bb9f996663f0044fab8b139278353bd, type: 3}
+  steel: 0
 --- !u!1001 &2079480120
 PrefabInstance:
   m_ObjectHideFlags: 0
