@@ -27,8 +27,36 @@ public sealed class DoorWreck : MonoBehaviour
 
     [SerializeField] private Piece[] pieces = Array.Empty<Piece>();
 
+    [Tooltip("부러진 속살의 재질. 문짝 겉면에 입힌 상태색(잠김 빨강 등)을 입히지 않는다")]
+    [SerializeField] private Material core;
+
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
     public Piece[] Pieces
     {
         get { return pieces; }
+    }
+
+    /// <summary>온전한 문짝에 입혀 둔 상태색을 조각에도 입힌다. 첫 충돌에 문 색이 바뀌어 보이지 않게 한다.</summary>
+    public void Tint(Color tint)
+    {
+        MaterialPropertyBlock block = new MaterialPropertyBlock();
+
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            Renderer pieceRenderer = pieces[i].Transform.GetComponent<Renderer>();
+            Material[] materials = pieceRenderer.sharedMaterials;
+
+            for (int m = 0; m < materials.Length; m++)
+            {
+                if (materials[m] == null || materials[m] == core || !materials[m].HasProperty(BaseColorId))
+                {
+                    continue;
+                }
+
+                block.SetColor(BaseColorId, materials[m].GetColor(BaseColorId) * tint);
+                pieceRenderer.SetPropertyBlock(block, m);
+            }
+        }
     }
 }

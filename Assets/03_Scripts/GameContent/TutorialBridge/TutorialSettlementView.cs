@@ -278,7 +278,7 @@ namespace Pawntom.TutorialBridge
 
             _counting = false;
             _stamp.gameObject.SetActive(true);
-            _audio?.PlaySquelch();
+            _audio?.PlayStamp();
 
             Action callback = _onRevealed;
             _onRevealed = null;

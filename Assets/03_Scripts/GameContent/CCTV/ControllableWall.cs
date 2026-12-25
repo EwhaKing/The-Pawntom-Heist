@@ -738,14 +738,15 @@ public class ControllableWall : NetworkBehaviour, IEnemyDoorway
 
         if (IsOpen && !IsBroken)
         {
-            return _breakView.Show(0, breachDurability, false, Vector3.zero, Vector3.forward, 0f, false);
+            return _breakView.Show(0, breachDurability, false, Vector3.zero, Vector3.forward, 0f, Color.white, false);
         }
 
         // 문틀이 벽에 물려 문짝이 한쪽으로 치우친 문이 있다. 충돌체가 아니라 문짝의 가운데에 맞춘다.
         Vector3 center = _leafBounds.center;
         center.y = _leafBounds.min.y;
         float halfWidth = Mathf.Max(_leafBounds.extents.x, _leafBounds.extents.z);
-        return _breakView.Show(BreachHits, breachDurability, IsBroken, center, BreachDirection(), halfWidth, _spawnedView);
+        return _breakView.Show(
+            BreachHits, breachDurability, IsBroken, center, BreachDirection(), halfWidth, PanelTint(IsUnlocked), _spawnedView);
     }
 
     // 닫혀 있을 때 두 문짝이 차지하는 자리. 열리면 문짝이 옆으로 가므로 미리 잡아 둔다.
@@ -829,6 +830,12 @@ public class ControllableWall : NetworkBehaviour, IEnemyDoorway
 
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
+    /// <summary>닫힌 문짝에 섞는 상태색.</summary>
+    private Color PanelTint(bool unlocked)
+    {
+        return Color.Lerp(Color.white, StateColor(unlocked, false), worldTintStrength);
+    }
+
     private MaterialPropertyBlock _worldBlock;
     private Transform _indicatorRoot;
     private Renderer[] _indicatorRenderers;
@@ -850,8 +857,7 @@ public class ControllableWall : NetworkBehaviour, IEnemyDoorway
         //    미닫이문은 열리는 동안에도 문짝이 보이므로 닫혀 있을 때의 색을 유지한다. 열림 표시는 램프와 문턱 띠가 한다.
         if (actualWallRenderers != null && worldTintStrength > 0f)
         {
-            Color panel = _slidingDoor != null ? StateColor(unlocked, false) : state;
-            Color tint = Color.Lerp(Color.white, panel, worldTintStrength);
+            Color tint = _slidingDoor != null ? PanelTint(unlocked) : Color.Lerp(Color.white, state, worldTintStrength);
 
             for (int i = 0; i < actualWallRenderers.Length; i++)
             {

@@ -544,7 +544,7 @@ namespace Pawntom.TutorialBridge
                 if (!radioCrackle && time >= 2.4f)
                 {
                     radioCrackle = true;
-                    _audio.PlayStatic(false);
+                    _audio.PlayCrackle();
                 }
 
                 // 처음엔 완전 암전, 꺼풀이 움직이기 직전에 암전을 걷어 꺼풀에 넘긴다.
@@ -739,7 +739,7 @@ namespace Pawntom.TutorialBridge
             // 정산의 검은 바탕이 이어받고, 위에 덮었던 검은 막은 걷는다(같은 프레임이라 깜빡임이 없다).
             _settlement.Open(BuildSettlementEntries());
             _eyelids.SetBlackout(0f);
-            _audio.PlaySquelch();
+            _audio.PlayRadioClose();
 
             yield return new WaitForSecondsRealtime(0.6f);
 
@@ -855,8 +855,7 @@ namespace Pawntom.TutorialBridge
             LockControl(true);
 
             _radio.SetMode(TutorialRadioIndicatorView.Mode.Disabled);
-            _audio.PlaySquelch();
-            _audio.PlayStatic(true);
+            _audio.PlayRadioClose();
             _hints.HideAll();
 
             yield return new WaitForSecondsRealtime(1.4f);
@@ -944,7 +943,7 @@ namespace Pawntom.TutorialBridge
             _missionComplete = overlay.gameObject.AddComponent<TutorialMissionCompleteView>();
             _missionComplete.Build(_factory, overlay,
                 letter => _audio?.PlayBlip(Pawntom.Tutorial.Core.TutorialSpeaker.Command),
-                () => _audio?.PlaySquelch());
+                () => _audio?.PlayMissionDone());
 
             _terminalGuide = overlay.gameObject.AddComponent<TutorialTerminalGuideView>();
             _terminalGuide.Build(_factory, overlay);

@@ -121,8 +121,8 @@ MonoBehaviour:
     volume: 1
     pitchJitter: 0.03
     volumeJitter: 0.04
-    near: 8
-    far: 80
+    near: 14
+    far: 95
     cooldown: 0.2
     maxVoices: 2
     ambient: 0
@@ -133,8 +133,8 @@ MonoBehaviour:
     volume: 1
     pitchJitter: 0.03
     volumeJitter: 0.04
-    near: 8
-    far: 85
+    near: 14
+    far: 95
     cooldown: 0.2
     maxVoices: 2
     ambient: 0

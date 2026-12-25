@@ -5,40 +5,58 @@ namespace Pawntom.TutorialBridge
 {
     /// <summary>
     /// 튜토리얼의 무전·자막·심장 소리. 어떤 소리를 언제 낼지만 정하고, 재생은 <see cref="GameSfx"/> 가 한다.
-    /// 소리는 모두 실제 녹음이다(<see cref="SfxBank"/>).
-    /// 무전은 귀에 직접 들리는 소리라 위치가 없다.
+    /// 소리는 모두 실제 녹음이다(<see cref="SfxBank"/>). 무전은 귀에 직접 들리는 소리라 위치가 없다.
     /// </summary>
     public sealed class TutorialAudio : MonoBehaviour
     {
-        private const float CommandPitch = 0.82f; // 지휘부: 낮고 묵직한 타자
-        private const float CatPitch = 1.2f;      // 깜냥이: 가볍고 높은 타자
-        private const float ShortStaticLevel = 0.6f;
+        private const float CommandPitch = 0.82f;    // 지휘부: 낮고 묵직한 타자
+        private const float CatPitch = 1.2f;         // 깜냥이: 가볍고 높은 타자
+        private const float ShortCrackleSeconds = 0.12f;
+        private const float LongCrackleSeconds = 0.45f;
+        private const float StaticIdleSeconds = 1.5f;
 
         [Header("크기")]
         [SerializeField, Range(0f, 1f)] private float blipLevel = 1f;
         [SerializeField, Range(0f, 1f)] private float radioLevel = 1f;
         [SerializeField, Range(0f, 1f)] private float heartbeatLevel = 1f;
+        [Tooltip("무전이 튀는 순간, 잔잔한 배경 잡음보다 몇 배 크게 들리는가")]
+        [SerializeField, Range(1f, 5f)] private float crackleBoost = 3.2f;
 
-        [Header("간격(초)")]
-        [Tooltip("글자가 빠르게 찍혀도 타자 소리는 이 간격보다 촘촘히 나지 않는다")]
+        [Tooltip("글자가 빠르게 찍혀도 타자 소리는 이 간격보다 촘촘히 나지 않는다(초)")]
         [SerializeField, Min(0f)] private float minBlipInterval = 0.055f;
 
-        [Tooltip("지휘부 말이 이어질 때마다 무전기가 열리는 소리를 되풀이하지 않는 간격")]
-        [SerializeField, Min(0f)] private float minRadioInterval = 2.5f;
-
         private float _nextBlipTime;
-        private float _nextRadioTime;
-        private SfxLoop _ambient;
-
-        private void OnEnable()
-        {
-            TutorialDirector.LineShown += HandleLineShown;
-        }
+        private SfxLoop _static;
+        private float _ambientLevel;
+        private float _crackleUntil;
+        private float _staticIdleAt;
 
         private void OnDisable()
         {
-            TutorialDirector.LineShown -= HandleLineShown;
-            _ambient.Stop(0.2f);
+            _static.Stop(0.2f);
+            _static = default;
+        }
+
+        private void Update()
+        {
+            if (!_static.IsPlaying)
+            {
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            bool crackling = now < _crackleUntil;
+            _static.SetLevel(crackling ? crackleBoost * radioLevel : _ambientLevel * radioLevel);
+
+            if (crackling || _ambientLevel > 0f)
+            {
+                _staticIdleAt = now + StaticIdleSeconds;
+            }
+            else if (now >= _staticIdleAt)
+            {
+                _static.Stop(0.1f);
+                _static = default;
+            }
         }
 
         /// <summary>글자 하나가 찍히는 소리. 말하는 이에 따라 높이가 다르다.</summary>
@@ -55,23 +73,41 @@ namespace Pawntom.TutorialBridge
             GameSfx.Play(SfxId.UiType, blipLevel, speaker == TutorialSpeaker.Command ? CommandPitch : CatPitch);
         }
 
-        /// <summary>무전 잡음. long = 교신이 끝나며 길게, short = 잠깐 튀는 순간.</summary>
-        public void PlayStatic(bool longBurst)
+        /// <summary>무전기가 열린다(버튼, 이어서 수신음).</summary>
+        public void PlayRadioOpen()
         {
-            if (longBurst)
-            {
-                GameSfx.Play(SfxId.RadioOut, radioLevel);
-            }
-            else
-            {
-                GameSfx.Play(SfxId.RadioIn, radioLevel * ShortStaticLevel);
-            }
+            GameSfx.Play(SfxId.RadioIn, radioLevel);
         }
 
-        /// <summary>무전기 버튼을 놓는 소리.</summary>
-        public void PlaySquelch()
+        /// <summary>교신이 끝난다(잡음 꼬리, 버튼을 놓는 소리).</summary>
+        public void PlayRadioClose()
         {
             GameSfx.Play(SfxId.RadioOut, radioLevel);
+        }
+
+        /// <summary>무전이 잠깐 튄다. 흐르던 잡음이 그 순간만 커진다. longBurst = "칙..." 하고 시작하는 교신.</summary>
+        public void PlayCrackle(bool longBurst = false)
+        {
+            _crackleUntil = Time.unscaledTime + (longBurst ? LongCrackleSeconds : ShortCrackleSeconds);
+            StartStatic(0.02f);
+        }
+
+        /// <summary>안내 하나를 마쳤다.</summary>
+        public void PlayHintDone()
+        {
+            GameSfx.Play(SfxId.UiClick);
+        }
+
+        /// <summary>임무를 마쳤다.</summary>
+        public void PlayMissionDone()
+        {
+            GameSfx.Play(SfxId.UiSuccess);
+        }
+
+        /// <summary>정산표에 도장이 찍힌다.</summary>
+        public void PlayStamp()
+        {
+            GameSfx.Play(SfxId.UiClose, 1.4f, 0.8f);
         }
 
         public void PlayHeartbeat(float volumeScale)
@@ -79,36 +115,24 @@ namespace Pawntom.TutorialBridge
             GameSfx.Play(SfxId.Heartbeat, heartbeatLevel * volumeScale);
         }
 
-        /// <summary>잔잔한 무전 배경 잡음. 0이면 서서히 끈다.</summary>
+        /// <summary>잔잔한 무전 배경 잡음. 0이면 끈다.</summary>
         public void SetAmbientStatic(float level)
         {
-            level = Mathf.Clamp01(level);
+            _ambientLevel = Mathf.Clamp01(level);
 
-            if (level <= 0f)
+            if (_ambientLevel > 0f)
             {
-                _ambient.Stop(1.5f);
-                _ambient = default;
-                return;
+                StartStatic(1.2f);
             }
-
-            if (!_ambient.IsPlaying)
-            {
-                _ambient = GameSfx.Loop(SfxId.RadioStaticLoop, Vector3.zero, level, 1.2f);
-            }
-
-            _ambient.SetLevel(level);
         }
 
-        // 지휘부가 말을 시작하면 무전기가 열린다.
-        private void HandleLineShown(TutorialLine line)
+        private void StartStatic(float fadeSeconds)
         {
-            if (line == null || line.Speaker != TutorialSpeaker.Command || Time.unscaledTime < _nextRadioTime)
+            if (!_static.IsPlaying)
             {
-                return;
+                _static = GameSfx.Loop(SfxId.RadioStaticLoop, Vector3.zero, 0f, fadeSeconds);
+                _staticIdleAt = Time.unscaledTime + StaticIdleSeconds;
             }
-
-            _nextRadioTime = Time.unscaledTime + minRadioInterval;
-            GameSfx.Play(SfxId.RadioIn, radioLevel);
         }
     }
 }

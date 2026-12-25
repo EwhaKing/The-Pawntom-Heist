@@ -23,7 +23,10 @@ public sealed class WorldSfx : MonoBehaviour
     private const float TeleportDistance = 1.6f; // 한 프레임에 이보다 멀리 갔으면 걸은 것이 아니다
     private const float LandMinAirSeconds = 0.28f;
     private const float ClimbStroke = 0.42f;     // 벽을 짚고 오를 때 앞발 한 번에 오르는 높이(m)
-    private const float ClimbStartHeight = 1f;   // 점프로는 이만큼 계속 오르지 못한다
+    private const float ClimbStartHeight = 0.5f;
+    private const float ClimbMinSpeed = 0.35f;   // m/s
+    private const float ClimbMaxSpeed = 2.4f;
+    private const float ClimbMaxForward = 0.6f;
     private const float LowHealthRatio = 0.3f;
 
     private static readonly Stride CatStride = new Stride(1.3f, 0.52f, 3.2f, 0.88f);
@@ -265,6 +268,8 @@ public sealed class WorldSfx : MonoBehaviour
 
     private void HandleDoorShattered(DoorBreakView view)
     {
+        // 마지막 충돌의 둔중한 울림 위에 부서지는 소리를 얹는다.
+        GameSfx.PlayAt(view.IsSteel ? SfxId.DoorBashSteel : SfxId.DoorBashWood, view.Center);
         GameSfx.PlayAt(view.IsSteel ? SfxId.DoorBreakSteel : SfxId.DoorBreakWood, view.Center);
 
         if (!view.IsSteel)
@@ -556,7 +561,7 @@ public sealed class WorldSfx : MonoBehaviour
         }
 
         WatchJump(watch, position, grounded, rise, deltaTime, level);
-        WatchClimb(watch, position, rise * deltaTime, grounded && !inVent, level);
+        WatchClimb(watch, position, rise, moved.magnitude / deltaTime, deltaTime, level);
 
         if (inVent != watch.InVent)
         {
@@ -601,26 +606,20 @@ public sealed class WorldSfx : MonoBehaviour
     }
 
     /// <summary>벽을 짚고 환풍구로 오르내릴 때 발톱이 벽을 긁는 소리.</summary>
-    private static void WatchClimb(PlayerWatch watch, Vector3 position, float rise, bool standing, float level)
+    private static void WatchClimb(
+        PlayerWatch watch, Vector3 position, float rise, float forward, float deltaTime, float level)
     {
-        if (standing || Mathf.Abs(rise) < 0.0002f)
-        {
-            if (standing)
-            {
-                watch.ClimbHeight = 0f;
-                watch.ClimbDone = 0f;
-            }
+        float speed = Mathf.Abs(rise);
 
+        // 벽을 탈 때는 제자리에서 위아래로만 움직인다. 덕트를 기어가거나 떨어지는 것은 오르내리기가 아니다.
+        if (speed < ClimbMinSpeed || speed > ClimbMaxSpeed || forward > ClimbMaxForward)
+        {
+            watch.ClimbHeight = 0f;
+            watch.ClimbDone = 0f;
             return;
         }
 
-        // 떨어지는 것(빠른 하강)은 오르내리기가 아니다.
-        if (watch.FallSpeed > 3f)
-        {
-            return;
-        }
-
-        watch.ClimbHeight += Mathf.Abs(rise);
+        watch.ClimbHeight += speed * deltaTime;
 
         if (watch.ClimbHeight > ClimbStartHeight && watch.ClimbHeight - watch.ClimbDone > ClimbStroke)
         {

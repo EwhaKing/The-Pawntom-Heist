@@ -88,8 +88,9 @@ public sealed class DoorBreakView : MonoBehaviour
     /// <param name="center">문 바닥 한가운데.</param>
     /// <param name="away">들이받는 쪽에서 문을 지나는 방향(수평).</param>
     /// <param name="halfWidth">문 폭의 절반(m).</param>
+    /// <param name="tint">온전한 문짝에 입혀 둔 상태색.</param>
     /// <param name="animate">false 면 연출 없이 결과만 보여 준다(늦은 참가).</param>
-    public bool Show(int hits, int durability, bool broken, Vector3 center, Vector3 away, float halfWidth, bool animate)
+    public bool Show(int hits, int durability, bool broken, Vector3 center, Vector3 away, float halfWidth, Color tint, bool animate)
     {
         if (hits <= 0 && !broken)
         {
@@ -111,6 +112,7 @@ public sealed class DoorBreakView : MonoBehaviour
         {
             _wreck = Instantiate(wreckPrefab, center, Quaternion.LookRotation(away, Vector3.up));
             _wreck.name = "DoorWreck_" + name;
+            _wreck.Tint(tint);
         }
 
         bool newHit = hits > _hits;

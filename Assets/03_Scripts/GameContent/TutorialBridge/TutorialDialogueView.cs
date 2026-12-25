@@ -247,19 +247,19 @@ namespace Pawntom.TutorialBridge
             {
                 _swapRemaining = SwapSeconds;
                 SetPhase(Phase.Typing);
-                _audio?.PlayStatic(false);
+                _audio?.PlayCrackle();
                 return;
             }
 
             _panel.gameObject.SetActive(true);
             _swapRemaining = 0f;
             SetPhase(Phase.Opening);
-            _audio?.PlaySquelch();
+            _audio?.PlayRadioOpen();
 
-            if (isCommand)
+            // "칙..."으로 시작하는 첫 교신은 잡음을 길게.
+            if (isCommand && line.Text.StartsWith("칙", StringComparison.Ordinal))
             {
-                // "칙..."으로 시작하는 첫 교신은 잡음을 길게.
-                _audio?.PlayStatic(line.Text.StartsWith("칙", StringComparison.Ordinal));
+                _audio?.PlayCrackle(true);
             }
         }
 
@@ -595,7 +595,7 @@ namespace Pawntom.TutorialBridge
 
                 if (RandomRange(0f, 1f) < 0.6f)
                 {
-                    _audio?.PlayStatic(false);
+                    _audio?.PlayCrackle();
                 }
             }
 
