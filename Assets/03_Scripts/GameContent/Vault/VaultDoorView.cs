@@ -22,11 +22,15 @@ public sealed class VaultDoorView : MonoBehaviour
     [Tooltip("다 열렸을 때 문의 회전(도). 부호가 여는 방향이다")]
     [SerializeField] private float openAngle = 112f;
 
+    [Tooltip("금고 안 조명. 문이 젖혀지는 만큼 밝아지고, 닫혀 있을 때는 끈다(벽 밖으로 새지 않게). 없으면 비워 둔다")]
+    [SerializeField] private Light insideLight;
+
     [SerializeField, Min(0f)] private float wheelSeconds = 0.6f;
     [SerializeField, Min(0.05f)] private float swingSeconds = 1.3f;
 
     private Quaternion _doorClosed;
     private Quaternion _wheelClosed;
+    private float _lightIntensity;
     private float _elapsed;
     private bool _hasState;
     private bool _opened;
@@ -41,6 +45,12 @@ public sealed class VaultDoorView : MonoBehaviour
         if (wheel != null)
         {
             _wheelClosed = wheel.localRotation;
+        }
+
+        if (insideLight != null)
+        {
+            _lightIntensity = insideLight.intensity;
+            insideLight.enabled = false;
         }
     }
 
@@ -86,10 +96,16 @@ public sealed class VaultDoorView : MonoBehaviour
             wheel.localRotation = _wheelClosed * Quaternion.AngleAxis(Mathf.SmoothStep(0f, 270f, turn), Vector3.forward);
         }
 
+        float swing = Mathf.Clamp01((_elapsed - wheelSeconds) / swingSeconds);
+
+        if (insideLight != null)
+        {
+            insideLight.enabled = swing > 0f;
+            insideLight.intensity = _lightIntensity * Mathf.SmoothStep(0f, 1f, swing * 2f);
+        }
+
         if (door != null)
         {
-            float swing = Mathf.Clamp01((_elapsed - wheelSeconds) / swingSeconds);
-
             // 무거운 문: 천천히 밀리기 시작해 끝에서 부드럽게 멈춘다.
             float eased = swing * swing * swing * (swing * (swing * 6f - 15f) + 10f);
             door.localRotation = _doorClosed * Quaternion.AngleAxis(openAngle * eased, Vector3.up);
