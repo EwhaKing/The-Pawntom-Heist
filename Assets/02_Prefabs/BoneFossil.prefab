@@ -160,8 +160,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PickupDisplay
   spinDegreesPerSecond: 30
-  layFlatIfThin: 1
-  thinRatio: 0.4
+  mountPrefab: {fileID: 0}
+  mountHeight: 0
+  clearsPlinth: 0
+  plinthFootprint: {x: 1.06, y: 0.52}
   snapToGround: 1
   hoverHeight: 0.35
   groundSearchUp: 0.6

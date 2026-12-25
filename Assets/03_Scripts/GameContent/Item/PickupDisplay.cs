@@ -4,17 +4,18 @@ using UnityEngine;
 /// 월드에 놓인 줍기 아이템의 "보여 주는 방식". 모든 피어에서 같은 규칙으로 로컬에서만 계산한다(네트워크로 보내지 않는다).
 ///
 /// <list type="bullet">
-/// <item><b>눕히기</b>: 판때기처럼 얇은 아이템(열쇠·그림)은 가장 얇은 축이 위를 향하게 눕힌다. 병·보석 같은 입체 아이템은 세워 둔다.</item>
+/// <item><b>세워 두기</b>: 모든 아이템은 만든 모양 그대로 똑바로 선다. 얇은 것을 눕히던 규칙은 받침 달린 뼈까지 옆으로 쓰러뜨려 없앴다.</item>
 /// <item><b>천천히 돌기</b>: 아이템의 보이는 모양 중심을 고정한 채 수직축으로 돈다. 피벗이 한쪽으로 치우친 아이템(그림)도 제자리에서 돈다.</item>
 /// <item><b>바닥에 맞추기</b>: 스폰 지점 아래의 바닥 면을 찾아 그 위로 살짝(hoverHeight) 띄운다. 아이템마다 피벗이 달라 바닥에 박히거나 공중에 뜨던 것을 막는다.</item>
 /// </list>
 ///
-/// 스폰 지점에 <see cref="ExhibitStand"/> 가 있으면 위 세 가지 대신 전시대에 기대어 세우고 돌리지 않는다(그림).
+/// 스폰 지점에 <see cref="ExhibitStand"/>(그림 전시대, 유리 진열장의 받침대)가 있으면 띄우거나 돌리지 않고
+/// 전시품처럼 받침 위에 가만히 놓는다. 보석·목걸이는 전용 받침(<see cref="mountPrefab"/>)을 깔고 그 위에 놓는다.
 ///
 /// 방향은 스폰 지점의 <b>좌우 회전(yaw)만</b> 따른다. 지점이 기울어 놓여 있어도 아이템이 같이 기울지 않는다.
 /// 스폰 위치·회전 자체는 <see cref="NetworkItem"/>이 모든 피어에 복제한다.
 ///
-/// 사용 위치: 월드 아이템 프리팹 루트(NetworkItem 과 같은 오브젝트). 사망 드롭은 눕히기·바닥 맞추기를 하지 않고 놓인 자세 그대로 돌기만 한다.
+/// 사용 위치: 월드 아이템 프리팹 루트(NetworkItem 과 같은 오브젝트). 사망 드롭은 바닥 맞추기를 하지 않고 놓인 자세 그대로 돌기만 한다.
 /// </summary>
 [DisallowMultipleComponent]
 [AddComponentMenu("Pawntom/Item/Pickup Display")]
@@ -24,11 +25,18 @@ public sealed class PickupDisplay : MonoBehaviour
     [Tooltip("초당 회전 각도. 작을수록 천천히 돈다")]
     [SerializeField] private float spinDegreesPerSecond = 30f;
 
-    [Header("눕히기")]
-    [Tooltip("얇은 아이템(가장 얇은 변이 가장 긴 변의 thinRatio 미만)을 눕힌다")]
-    [SerializeField] private bool layFlatIfThin = true;
+    [Header("진열장 받침대 위에서")]
+    [Tooltip("이 아이템 전용 받침(보석 집게, 목걸이 쿠션). 비우면 받침대 위에 바로 놓는다")]
+    [SerializeField] private GameObject mountPrefab;
 
-    [SerializeField, Range(0.1f, 0.6f)] private float thinRatio = 0.4f;
+    [Tooltip("전용 받침 바닥에서 아이템 바닥까지의 높이(m)")]
+    [SerializeField, Min(0f)] private float mountHeight;
+
+    [Tooltip("전용 받침이 넓어 기본 받침대를 치우고 진열장 바닥에 바로 놓는다")]
+    [SerializeField] private bool clearsPlinth;
+
+    [Tooltip("기본 받침대 윗면을 이 아이템에 맞출 크기(가로, 깊이 m). 0 이면 그대로")]
+    [SerializeField] private Vector2 plinthFootprint;
 
     [Header("바닥에 맞추기")]
     [Tooltip("스폰 위치 아래의 바닥 면을 찾아 그 위로 띄운다. 손으로 높이를 잡아 둔 아이템(공중에 떠 있는 열쇠)은 끈다")]
@@ -55,7 +63,7 @@ public sealed class PickupDisplay : MonoBehaviour
     private Quaternion _restRotation;
     private Vector3 _anchorCenter;  // 돌아도 고정되는 월드 중심
     private float _angle;
-    private bool _onStand;          // 전시대에 기대어 서 있다(돌지 않는다)
+    private bool _onStand;          // 전시대에 놓여 있다(돌지 않는다)
 
     private static readonly RaycastHit[] GroundHits = new RaycastHit[16];
 
@@ -67,7 +75,8 @@ public sealed class PickupDisplay : MonoBehaviour
 
     private void Update()
     {
-        if (_unusable)
+        // 전시대에 놓인 뒤에는 더 할 일이 없다.
+        if (_unusable || _onStand)
         {
             return;
         }
@@ -91,7 +100,7 @@ public sealed class PickupDisplay : MonoBehaviour
     }
 
     /// <summary>
-    /// 눕힘·바닥 맞춤을 계산해 처음 자세를 만든다. 보이는 모양이 없으면 false.
+    /// 전시대·바닥 맞춤을 계산해 처음 자세를 만든다. 보이는 모양이 없으면 false.
     /// </summary>
     private bool ApplyRestPose()
     {
@@ -112,39 +121,30 @@ public sealed class PickupDisplay : MonoBehaviour
         bool dropped = _item != null && _item.Object != null && _item.Object.IsValid && _item.IsDeathDrop;
         float yaw = transform.eulerAngles.y;
 
-        ExhibitStand stand = dropped ? null : ExhibitStand.Find(transform.position);
+        // 떨어진 아이템은 받침 위에 정확히 놓였을 때만(금고 속 캣닢) 전시품으로 본다.
+        ExhibitStand stand = dropped
+            ? ExhibitStand.FindUnder(transform.TransformPoint(_localCenter) - Vector3.up * (worldSize.y * 0.5f))
+            : ExhibitStand.Find(transform.position);
 
         if (stand != null)
         {
-            // 아이템의 로컬 +Y 가 위, +Z 가 앞면이다. 아랫변 가운데를 전시대의 받침 자리에 맞춘다.
+            // 아이템의 로컬 +Y 가 위, +Z 가 앞면이다.
             Transform anchor = stand.Anchor;
             _onStand = true;
             _angle = 0f;
             _restRotation = anchor.rotation;
-            _anchorCenter = anchor.position + anchor.up * (worldSize.y * 0.5f) + anchor.forward * (worldSize.z * 0.5f);
+
+            // 기대는 전시대는 아랫변을 받침 앞쪽에 걸치고, 받침대는 바닥 가운데를 자리에 맞춘다.
+            Vector3 seat = stand.LeansBack
+                ? anchor.position + anchor.forward * (worldSize.z * 0.5f)
+                : stand.SetOut(mountPrefab, mountHeight, clearsPlinth, plinthFootprint);
+            _anchorCenter = seat + anchor.up * (worldSize.y * 0.5f);
             _ready = true;
             ApplyPose(_restRotation);
             return true;
         }
 
-        // 눕히기: 가장 얇은 축을 위로.
-        Quaternion flat = Quaternion.identity;
-        float halfUp = worldSize.y * 0.5f;
-
-        if (layFlatIfThin && !dropped)
-        {
-            int thin = worldSize.x <= worldSize.y && worldSize.x <= worldSize.z ? 0 : (worldSize.y <= worldSize.z ? 1 : 2);
-            float longest = Mathf.Max(worldSize.x, Mathf.Max(worldSize.y, worldSize.z));
-
-            if (worldSize[thin] < longest * thinRatio)
-            {
-                Vector3 axis = thin == 0 ? Vector3.right : (thin == 1 ? Vector3.up : Vector3.forward);
-                flat = Quaternion.FromToRotation(axis, Vector3.up);
-                halfUp = worldSize[thin] * 0.5f;
-            }
-        }
-
-        _restRotation = Quaternion.AngleAxis(yaw, Vector3.up) * flat;
+        _restRotation = Quaternion.AngleAxis(yaw, Vector3.up);
 
         if (dropped)
         {
@@ -166,7 +166,7 @@ public sealed class PickupDisplay : MonoBehaviour
 
             if (TryFindGround(center, out float surfaceY))
             {
-                center.y = surfaceY + hoverHeight + halfUp;
+                center.y = surfaceY + hoverHeight + worldSize.y * 0.5f;
             }
         }
 
@@ -178,12 +178,6 @@ public sealed class PickupDisplay : MonoBehaviour
 
     private void Spin(float deltaTime)
     {
-        if (_onStand)
-        {
-            ApplyPose(_restRotation);
-            return;
-        }
-
         _angle += spinDegreesPerSecond * deltaTime;
 
         if (_angle > 360f)

@@ -53,6 +53,12 @@ public class FirstPersonArmsView : MonoBehaviour
     [Tooltip("손에 든 물건의 가장 긴 변 길이(m, 팔 크기 배율 적용 전)")]
     [SerializeField, Min(0.02f)] private float holdSize = 0.065f;
 
+    [Tooltip("키가 큰 물건(캣닢·열쇠·항아리)을 아래에서 이만큼 되는 곳을 쥔다(높이에 대한 비율). 가운데를 쥐면 절반이 주먹에 가린다")]
+    [SerializeField, Range(0f, 0.5f)] private float tallGrip = 0.12f;
+
+    [Tooltip("물건을 똑바로 세우고 앞면이 나를 보게 돌리는 각도(도). 팔이 비스듬해서 그냥 쥐면 물건도 옆으로 눕고 그림은 뒷면이 보인다")]
+    [SerializeField] private Vector3 heldTurn = new Vector3(334f, 186f, 331f);
+
     [Header("줍기·버리기 연출")]
     [Tooltip("주울 때 아이템이 손까지 날아오는 시간(초)")]
     [SerializeField, Min(0.02f)] private float pickupFlySeconds = 0.16f;
@@ -780,18 +786,29 @@ public class FirstPersonArmsView : MonoBehaviour
         _heldVisual = Instantiate(template.Prefab, _hold);
         GetHeldLocalPose(template, out Vector3 localPosition, out float scale);
         _heldVisual.transform.localPosition = localPosition;
-        _heldVisual.transform.localRotation = Quaternion.identity;
+        _heldVisual.transform.localRotation = Quaternion.Euler(heldTurn);
         _heldVisual.transform.localScale = Vector3.one * scale;
         _heldVisual.SetActive(Time.time >= _suppressHeldUntil);
         PrepareRenderers(_heldVisual);
     }
 
-    /// <summary>손에 들 때의 크기·위치: 가장 긴 변을 holdSize 에 맞추고 물건 중심을 손바닥에 둔다.</summary>
+    /// <summary>
+    /// 손에 들 때의 크기·위치: 가장 긴 변을 holdSize 에 맞추고 물건 중심을 손바닥에 둔다.
+    /// 폭보다 키가 큰 물건은 아래쪽을 쥔다.
+    /// </summary>
     private void GetHeldLocalPose(VisualTemplate template, out Vector3 localPosition, out float scale)
     {
         float longest = Mathf.Max(template.LocalBounds.size.x, Mathf.Max(template.LocalBounds.size.y, template.LocalBounds.size.z));
         scale = longest > 0.0001f ? holdSize / longest : 1f;
-        localPosition = -template.LocalBounds.center * scale;
+        Vector3 grip = template.LocalBounds.center;
+        Vector3 size = template.LocalBounds.size;
+
+        if (size.y > Mathf.Max(size.x, size.z))
+        {
+            grip.y = template.LocalBounds.min.y + size.y * tallGrip;
+        }
+
+        localPosition = Quaternion.Euler(heldTurn) * (-grip * scale);
     }
 
     /// <summary>손에 든 모습의 월드 자세(날아오는 물건의 목표).</summary>
@@ -807,7 +824,7 @@ public class FirstPersonArmsView : MonoBehaviour
         }
 
         position = _hold.TransformPoint(offset);
-        rotation = _hold.rotation;
+        rotation = _hold.rotation * Quaternion.Euler(heldTurn);
         scale = _hold.lossyScale * local;
     }
 
