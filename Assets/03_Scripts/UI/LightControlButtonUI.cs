@@ -75,7 +75,23 @@ public class LightControlButtonUI : MonoBehaviour, IPointerClickHandler
         get
         {
             DiscoverableArea area = targetArea != null ? targetArea : (targetLight != null ? targetLight.Area : null);
-            return area == null || area.IsDiscovered;
+            if (area != null && !area.IsDiscovered)
+            {
+                return false;
+            }
+
+            // 지도 가림막(MapHiddenSpace)으로 가려진 방이면 조작 불가.
+            if (targetLight != null)
+            {
+                Vector3 point = targetLight.Shape != null ? targetLight.Shape.Anchor : targetLight.transform.position;
+
+                if (MapHiddenSpace.IsHiddenAt(point))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 

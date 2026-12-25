@@ -45,6 +45,10 @@ public class PlayerPositionManager : MonoBehaviour
     [Tooltip("미해금 구역 가림막(MapHiddenAreaUI) 아래에 있는 적은 숨긴다 — 해금 전 구역의 적은 보이지 않는다")]
     [SerializeField] private bool hideEnemiesUnderMask = true;
 
+
+    [Tooltip("미해금 구역 가림막 아래에 있는 팀원도 숨긴다")]
+    [SerializeField] private bool hidePlayersUnderMask = true;
+
     [Header("Option")]
     [SerializeField] private bool hideMarkerOutsideMap = true;
 
@@ -167,7 +171,7 @@ public class PlayerPositionManager : MonoBehaviour
                 continue;
             }
 
-            PlaceMarker(marker, target.MarkerTarget.position, false);
+            PlaceMarker(marker, target.MarkerTarget.position, hidePlayersUnderMask);
         }
     }
 
@@ -274,7 +278,7 @@ public class PlayerPositionManager : MonoBehaviour
 
         marker.anchoredPosition = new Vector2(uiX, uiY);
 
-        bool visible = !hideUnderMask || !IsUnderMask(marker.position);
+        bool visible = !hideUnderMask || !IsUnderMask(marker.position) && !MapHiddenSpace.IsHiddenAt(worldPosition);
 
         if (marker.gameObject.activeSelf != visible)
         {

@@ -68,7 +68,23 @@ public class SprinklerControlButtonUI : MonoBehaviour, IPointerClickHandler
         get
         {
             DiscoverableArea area = targetArea != null ? targetArea : (targetZone != null ? targetZone.Area : null);
-            return area == null || area.IsDiscovered;
+            if (area != null && !area.IsDiscovered)
+            {
+                return false;
+            }
+
+            // 지도 가림막(MapHiddenSpace)으로 가려진 방이면 조작 불가.
+            if (targetZone != null)
+            {
+                Vector3 point = targetZone.Shape != null ? targetZone.Shape.Anchor : targetZone.transform.position;
+
+                if (MapHiddenSpace.IsHiddenAt(point))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
     }
 

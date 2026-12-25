@@ -10580,6 +10580,7 @@ MonoBehaviour:
     gamePrefab: {fileID: 8543788424510351326, guid: d15f5c41b21aff14682ff8f3f4b7cbc3, type: 3}
   testSecurityLevel: 0
   testTriggerKey: 104
+  cancelKey: 27
 --- !u!4 &372720331
 Transform:
   m_ObjectHideFlags: 0
@@ -34755,23 +34756,11 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 220
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 220
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
@@ -34789,14 +34778,6 @@ PrefabInstance:
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: -40
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -40
       objectReference: {fileID: 0}
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -40316,9 +40297,9 @@ MonoBehaviour:
   hackingManager: {fileID: 0}
   hackingLevel: 0
   lockedColor: {r: 1, g: 0.85, b: 0.1, a: 1}
-  lightOnColor: {r: 1, g: 0.95, b: 0.2, a: 1}
   lightOffColor: {r: 0.35, g: 0.35, b: 0.35, a: 1}
   hackingColor: {r: 0.75, g: 0.45, b: 1, a: 1}
+  usedColor: {r: 0.5, g: 0.5, b: 0.5, a: 0.85}
 --- !u!225 &1292607192
 CanvasGroup:
   m_ObjectHideFlags: 0
@@ -47016,6 +46997,7 @@ MonoBehaviour:
   enemyMarkerPrefab: {fileID: 0}
   enemyMarkerColor: {r: 1, g: 0.306, b: 0.337, a: 1}
   hideEnemiesUnderMask: 1
+  hidePlayersUnderMask: 1
   hideMarkerOutsideMap: 1
 --- !u!1 &1475543493
 GameObject:
@@ -50623,6 +50605,10 @@ MonoBehaviour:
   layerSprinkler: {fileID: 554505280}
   layerLight: {fileID: 905462333}
   guideText: {fileID: 972039313}
+  mapCamera: {fileID: 0}
+  mapRect: {fileID: 0}
+  mapYaw: 90
+  autoPlaceWallButtons: 1
   hackingManager: {fileID: 372720330}
   hackingLevel: 0
   applyTerminalStyle: 1

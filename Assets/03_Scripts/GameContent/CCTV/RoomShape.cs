@@ -27,7 +27,7 @@ public sealed class RoomShape
     private const float WallMinHeight = 2.5f;      // 이보다 낮으면 벽이 아니다(상자·난간)
     private const float WallMaxThickness = 1.0f;   // 이보다 두꺼우면 벽이 아니다(계단 덩어리·기둥 블록)
     private const float SliceHeight = 1.2f;        // 바닥에서 이 높이의 단면으로 벽을 본다
-    private const float RoomHeight = 4.5f;         // 바닥 위 이 높이까지를 방 안으로 친다
+    private const float RoomHeight = 5.5f;         // 바닥 위 이 높이까지를 방 안으로 친다(천장에 단 장치 포함)
     private const int MaxCellsPerAxis = 400;
     private const int MinCells = 4;
 
@@ -358,56 +358,86 @@ public sealed class RoomShape
                 }
             }
 
-            Transform t = collider.transform;
-            Vector3 center = t.TransformPoint(localCenter);
-            Vector3 ax = t.TransformVector(new Vector3(localSize.x, 0f, 0f));
-            Vector3 ay = t.TransformVector(new Vector3(0f, localSize.y, 0f));
-            Vector3 az = t.TransformVector(new Vector3(0f, 0f, localSize.z));
-
-            // 가장 수직인 축을 높이로, 나머지 둘을 수평 축으로.
-            Vector3 h1, h2;
-            float vx = Verticality(ax), vy = Verticality(ay), vz = Verticality(az);
-
-            if (vy >= vx && vy >= vz) { h1 = ax; h2 = az; }
-            else if (vx >= vz) { h1 = ay; h2 = az; }
-            else { h1 = ax; h2 = ay; }
-
-            float halfHeight = (Mathf.Abs(ax.y) + Mathf.Abs(ay.y) + Mathf.Abs(az.y)) * 0.5f;
-            Vector2 a = new Vector2(h1.x, h1.z);
-            Vector2 b = new Vector2(h2.x, h2.z);
-            float lengthA = a.magnitude;
-            float lengthB = b.magnitude;
-
-            if (!isDoor && (halfHeight * 2f < WallMinHeight || Mathf.Min(lengthA, lengthB) > WallMaxThickness))
-            {
-                continue;
-            }
-
-            if (lengthA < 0.0001f || lengthB < 0.0001f)
-            {
-                continue;
-            }
-
-            Vector2 center2 = new Vector2(center.x, center.z);
-            Vector2 extent = new Vector2(Mathf.Abs(a.x) + Mathf.Abs(b.x), Mathf.Abs(a.y) + Mathf.Abs(b.y)) * 0.5f;
-
-            if (center2.x + extent.x < area.xMin || center2.x - extent.x > area.xMax ||
-                center2.y + extent.y < area.yMin || center2.y - extent.y > area.yMax)
-            {
-                continue;
-            }
-
-            output.Add(new Blocker
-            {
-                Center = center2,
-                AxisA = a / lengthA,
-                AxisB = b / lengthB,
-                HalfA = lengthA * 0.5f,
-                HalfB = lengthB * 0.5f,
-                MinY = center.y - halfHeight,
-                MaxY = center.y + halfHeight
-            });
+            AddBlocker(output, area, collider.transform, localCenter, localSize, isDoor);
         }
+
+        // 본부 도킹 입구는 어느 도킹에 본부가 붙든 항상 벽으로 친다(꺼진 Blocker 포함).
+        // 본부는 맵 공간이 아니라서, 열린 도킹으로 공간이 본부까지 이어지면 안 된다
+        // (이어지면 본부에서 시작하는 플레이어가 그 공간을 바로 '발견'해 버린다).
+        DockingPointMarker[] docks = Object.FindObjectsByType<DockingPointMarker>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+
+        for (int d = 0; d < docks.Length; d++)
+        {
+            Transform blocker = docks[d] != null ? docks[d].transform.Find(HeadquartersDocking.BlockerChildName) : null;
+
+            if (blocker == null)
+            {
+                continue;
+            }
+
+            BoxCollider[] boxes = blocker.GetComponentsInChildren<BoxCollider>(true);
+
+            for (int b = 0; b < boxes.Length; b++)
+            {
+                if (!boxes[b].isTrigger)
+                {
+                    AddBlocker(output, area, boxes[b].transform, boxes[b].center, boxes[b].size, true);
+                }
+            }
+        }
+    }
+
+    // 콜라이더 상자 하나를 벽 후보로 넣는다. force 면 높이·두께 조건 없이 넣는다(문·도킹 입구).
+    private static void AddBlocker(List<Blocker> output, Rect area, Transform t, Vector3 localCenter, Vector3 localSize, bool force)
+    {
+        Vector3 center = t.TransformPoint(localCenter);
+        Vector3 ax = t.TransformVector(new Vector3(localSize.x, 0f, 0f));
+        Vector3 ay = t.TransformVector(new Vector3(0f, localSize.y, 0f));
+        Vector3 az = t.TransformVector(new Vector3(0f, 0f, localSize.z));
+
+        // 가장 수직인 축을 높이로, 나머지 둘을 수평 축으로.
+        Vector3 h1, h2;
+        float vx = Verticality(ax), vy = Verticality(ay), vz = Verticality(az);
+
+        if (vy >= vx && vy >= vz) { h1 = ax; h2 = az; }
+        else if (vx >= vz) { h1 = ay; h2 = az; }
+        else { h1 = ax; h2 = ay; }
+
+        float halfHeight = (Mathf.Abs(ax.y) + Mathf.Abs(ay.y) + Mathf.Abs(az.y)) * 0.5f;
+        Vector2 a = new Vector2(h1.x, h1.z);
+        Vector2 b = new Vector2(h2.x, h2.z);
+        float lengthA = a.magnitude;
+        float lengthB = b.magnitude;
+
+        if (!force && (halfHeight * 2f < WallMinHeight || Mathf.Min(lengthA, lengthB) > WallMaxThickness))
+        {
+            return;
+        }
+
+        if (lengthA < 0.0001f || lengthB < 0.0001f)
+        {
+            return;
+        }
+
+        Vector2 center2 = new Vector2(center.x, center.z);
+        Vector2 extent = new Vector2(Mathf.Abs(a.x) + Mathf.Abs(b.x), Mathf.Abs(a.y) + Mathf.Abs(b.y)) * 0.5f;
+
+        if (center2.x + extent.x < area.xMin || center2.x - extent.x > area.xMax ||
+            center2.y + extent.y < area.yMin || center2.y - extent.y > area.yMax)
+        {
+            return;
+        }
+
+        output.Add(new Blocker
+        {
+            Center = center2,
+            AxisA = a / lengthA,
+            AxisB = b / lengthB,
+            HalfA = lengthA * 0.5f,
+            HalfB = lengthB * 0.5f,
+            MinY = center.y - halfHeight,
+            MaxY = center.y + halfHeight
+        });
     }
 
     private static float Verticality(Vector3 axis)
@@ -416,7 +446,7 @@ public sealed class RoomShape
         return length > 0.0001f ? Mathf.Abs(axis.y) / length : 0f;
     }
 
-    // 장치 아래 바닥 높이: 장치보다 낮은 벽들의 밑면 중 가장 높은 값(벽이 3개 이상 그 높이에서 시작해야 인정).
+    // 장치 아래 바닥 높이: 장치보다 낮은 벽들의 밑면 높이 중, 충분히 많은 벽이 시작하는 가장 높은 값.
     // 천장에 단 장치는 그 층 벽의 밑면을, 위층 벽은 장치보다 높아서 무시된다.
     private static float FindFloor(List<Blocker> blockers, float startY)
     {
@@ -434,22 +464,23 @@ public sealed class RoomShape
             counts[key] = count + 1;
         }
 
-        int best = int.MinValue;
-        int bestAny = int.MinValue;
+        // 벽 대부분이 시작하는 높이가 바닥이다. 문틀 위 벽처럼 몇 개만 높게 시작하는 것에 속지 않도록,
+        // 가장 많은 높이의 1/4 이상이 모인 높이들 중에서 가장 높은 것을 고른다(장치가 2층에 있으면 2층 바닥).
+        int maxCount = 0;
 
         foreach (KeyValuePair<int, int> pair in counts)
         {
-            bestAny = Mathf.Max(bestAny, pair.Key);
+            maxCount = Mathf.Max(maxCount, pair.Value);
+        }
 
-            if (pair.Value >= 3)
+        int best = int.MinValue;
+
+        foreach (KeyValuePair<int, int> pair in counts)
+        {
+            if (pair.Value * 4 >= maxCount)
             {
                 best = Mathf.Max(best, pair.Key);
             }
-        }
-
-        if (best == int.MinValue)
-        {
-            best = bestAny;
         }
 
         return best == int.MinValue ? startY : best / 10f;
