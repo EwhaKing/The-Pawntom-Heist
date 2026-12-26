@@ -1,0 +1,19 @@
+{
+  "players": 1,
+  "room": "CodexQA_Solo_1947",
+  "passed": true,
+  "peers": [
+    "host"
+  ],
+  "outcome": "Success",
+  "baseTotal": 200,
+  "finalTotal": 240,
+  "spawned": 1,
+  "alive": 1,
+  "bonus": true,
+  "allRunnersCleared": true,
+  "maxPositionDifferenceMeters": 0.0,
+  "maxStaminaDifference": 0.0,
+  "errors": [],
+  "limits": "Assisted integration test, not manual gameplay. Static parkour mode snapshot only; parkour actions and full minigame input not tested."
+}

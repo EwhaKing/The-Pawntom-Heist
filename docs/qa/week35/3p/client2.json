@@ -1,0 +1,56 @@
+{
+    "peer": "client2",
+    "room": "CodexQA_3P_1955",
+    "expectedPlayers": 3,
+    "phase": "passed",
+    "error": "",
+    "mapCaptured": true,
+    "mapPlayers": [
+        {
+            "playerId": 1,
+            "cat": 0,
+            "position": {
+                "x": -20.4150390625,
+                "y": 0.099609375,
+                "z": -93.2998046875
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        },
+        {
+            "playerId": 2,
+            "cat": 1,
+            "position": {
+                "x": -22.9150390625,
+                "y": 0.099609375,
+                "z": -92.2998046875
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        },
+        {
+            "playerId": 3,
+            "cat": 2,
+            "position": {
+                "x": -26.9150390625,
+                "y": 0.099609375,
+                "z": -92.2998046875
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        }
+    ],
+    "outcome": "Success",
+    "baseTotal": 200,
+    "finalTotal": 240,
+    "spawned": 3,
+    "alive": 3,
+    "bonus": true,
+    "resultRows": "StageResultRow(id=1, count=1, value=200)",
+    "runnerCleared": true,
+    "events": [
+        "Connected as Client",
+        "Lobby returned and runner cleared"
+    ],
+    "assistance": "Authority Teleport for positioning; normal world-item pickup validation; minigame success callback; no direct result/inventory injection."
+}

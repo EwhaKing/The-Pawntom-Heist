@@ -1,0 +1,73 @@
+{
+    "peer": "host",
+    "room": "CodexQA_4P_1955",
+    "expectedPlayers": 4,
+    "phase": "passed",
+    "error": "",
+    "mapCaptured": true,
+    "mapPlayers": [
+        {
+            "playerId": 1,
+            "cat": 0,
+            "position": {
+                "x": 5.4149932861328129,
+                "y": 0.10000000149011612,
+                "z": 44.10000228881836
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        },
+        {
+            "playerId": 2,
+            "cat": 1,
+            "position": {
+                "x": 7.9149932861328129,
+                "y": 0.10000000149011612,
+                "z": 43.10000228881836
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        },
+        {
+            "playerId": 3,
+            "cat": 2,
+            "position": {
+                "x": 11.914985656738282,
+                "y": 0.10000000149011612,
+                "z": 43.10000228881836
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        },
+        {
+            "playerId": 4,
+            "cat": 3,
+            "position": {
+                "x": 14.414985656738282,
+                "y": 0.10000000149011612,
+                "z": 44.10000228881836
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        }
+    ],
+    "outcome": "Success",
+    "baseTotal": 200,
+    "finalTotal": 240,
+    "spawned": 4,
+    "alive": 4,
+    "bonus": true,
+    "resultRows": "StageResultRow(id=1, count=1, value=200)",
+    "runnerCleared": true,
+    "events": [
+        "Connected as Host",
+        "All 4 selected/ready; session capacity=4",
+        "World item pickup accepted: 10",
+        "World keys consumed by vault: 1",
+        "Assisted minigame success callback; vault opened normally",
+        "World item pickup accepted: 1",
+        "Actual spawned catnip picked up; host returned to headquarters",
+        "Lobby returned and runner cleared"
+    ],
+    "assistance": "Authority Teleport for positioning; normal world-item pickup validation; minigame success callback; no direct result/inventory injection."
+}

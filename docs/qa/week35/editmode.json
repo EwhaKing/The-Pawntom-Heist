@@ -1,0 +1,42 @@
+{
+  "result": {
+    "success": true,
+    "message": "Test job status retrieved.",
+    "error": null,
+    "data": {
+      "job_id": "38e55b0c371248bf8aebe58c6bf4e892",
+      "status": "succeeded",
+      "mode": "EditMode",
+      "started_unix_ms": 1798315276048,
+      "finished_unix_ms": 1798315284575,
+      "last_update_unix_ms": 1798315284575,
+      "progress": {
+        "completed": 492,
+        "total": 492,
+        "current_test_full_name": null,
+        "current_test_started_unix_ms": 1798315284360,
+        "last_finished_test_full_name": "Pawntom.Stage.Tests.VentAccessRuleTests.ShouldIgnoreCollision_NoPlayerData_KeepsCollision",
+        "last_finished_unix_ms": 1798315284360,
+        "stuck_suspected": false,
+        "editor_is_focused": false,
+        "blocked_reason": null,
+        "failures_so_far": [],
+        "failures_capped": false
+      },
+      "error": null,
+      "result": {
+        "mode": "EditMode",
+        "summary": {
+          "total": 492,
+          "passed": 492,
+          "failed": 0,
+          "skipped": 0,
+          "durationSeconds": 5.5807556,
+          "resultState": "Passed"
+        },
+        "results": []
+      }
+    },
+    "hint": null
+  }
+}

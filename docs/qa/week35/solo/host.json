@@ -1,0 +1,40 @@
+{
+    "peer": "host",
+    "room": "CodexQA_Solo_1947",
+    "expectedPlayers": 1,
+    "phase": "passed",
+    "error": "",
+    "mapCaptured": true,
+    "mapPlayers": [
+        {
+            "playerId": 1,
+            "cat": 0,
+            "position": {
+                "x": -20.415000915527345,
+                "y": 0.10000000149011612,
+                "z": -93.29999542236328
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        }
+    ],
+    "outcome": "Success",
+    "baseTotal": 200,
+    "finalTotal": 240,
+    "spawned": 1,
+    "alive": 1,
+    "bonus": true,
+    "resultRows": "StageResultRow(id=1, count=1, value=200)",
+    "runnerCleared": true,
+    "events": [
+        "Connected as Host",
+        "All 1 selected/ready; session capacity=4",
+        "World item pickup accepted: 10",
+        "World keys consumed by vault: 1",
+        "Assisted minigame success callback; vault opened normally",
+        "World item pickup accepted: 1",
+        "Actual spawned catnip picked up; host returned to headquarters",
+        "Lobby returned and runner cleared"
+    ],
+    "assistance": "Authority Teleport for positioning; normal world-item pickup validation; minigame success callback; no direct result/inventory injection."
+}

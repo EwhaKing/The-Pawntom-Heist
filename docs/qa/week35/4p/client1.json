@@ -1,0 +1,68 @@
+{
+    "peer": "client1",
+    "room": "CodexQA_4P_1955",
+    "expectedPlayers": 4,
+    "phase": "passed",
+    "error": "",
+    "mapCaptured": true,
+    "mapPlayers": [
+        {
+            "playerId": 1,
+            "cat": 0,
+            "position": {
+                "x": 5.4150390625,
+                "y": 0.099609375,
+                "z": 44.099609375
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        },
+        {
+            "playerId": 2,
+            "cat": 1,
+            "position": {
+                "x": 7.9150390625,
+                "y": 0.099609375,
+                "z": 43.099609375
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        },
+        {
+            "playerId": 3,
+            "cat": 2,
+            "position": {
+                "x": 11.9150390625,
+                "y": 0.099609375,
+                "z": 43.099609375
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        },
+        {
+            "playerId": 4,
+            "cat": 3,
+            "position": {
+                "x": 14.4150390625,
+                "y": 0.099609375,
+                "z": 44.099609375
+            },
+            "stamina": 100.0,
+            "parkourMode": "None"
+        }
+    ],
+    "outcome": "Success",
+    "baseTotal": 200,
+    "finalTotal": 240,
+    "spawned": 4,
+    "alive": 4,
+    "bonus": true,
+    "resultRows": "StageResultRow(id=1, count=1, value=200)",
+    "runnerCleared": true,
+    "events": [
+        "Connected as Client",
+        "Client requested departure through normal RPC",
+        "Lobby returned and runner cleared"
+    ],
+    "assistance": "Authority Teleport for positioning; normal world-item pickup validation; minigame success callback; no direct result/inventory injection."
+}
