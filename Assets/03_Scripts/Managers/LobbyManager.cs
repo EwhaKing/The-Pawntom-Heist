@@ -16,7 +16,7 @@ public class LobbyManager : MonoBehaviour
     private readonly Dictionary<PlayerRef, int> _playerSlotMap = new();
     private readonly Dictionary<PlayerRef, LobbyPlayerData> _playerDataMap = new();
 
-    private const int MaxSlots = 4;
+    private const int MaxSlots = LobbyRules.MaxPlayers;
     // CanStartGame은 버튼 갱신마다 불리므로 판정용 버퍼를 미리 잡아 둡니다(할당 없음).
     private readonly LobbyParticipant[] _participantBuffer = new LobbyParticipant[MaxSlots];
 
@@ -43,7 +43,7 @@ public class LobbyManager : MonoBehaviour
             return;
         }
 
-        if (slotIndex < 0 || slotIndex >= 4)
+        if (slotIndex < 0 || slotIndex >= MaxSlots)
         {
             Debug.LogError(
                 $"[LobbyManager] 유효하지 않은 슬롯 번호입니다. " +
@@ -235,7 +235,7 @@ public class LobbyManager : MonoBehaviour
 
     private int FindEmptySlotIndex()
     {
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < MaxSlots; i++)
         {
             if (!_playerSlotMap.ContainsValue(i))
             {

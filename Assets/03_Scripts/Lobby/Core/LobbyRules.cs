@@ -23,6 +23,8 @@ namespace Pawntom.Lobby
     /// </summary>
     public static class LobbyRules
     {
+        public const int MaxPlayers = 4;
+
         /// <summary>고양이 값이 0 ~ catCount-1 범위인가.</summary>
         public static bool IsValidCat(int value, int catCount)
         {

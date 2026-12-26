@@ -78,6 +78,8 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
                 {
                     GameMode = mode,
                     SessionName = sessionName,
+                    // Fusion 기본 정원과 4칸 로비를 일치시킨다.
+                    PlayerCount = Pawntom.Lobby.LobbyRules.MaxPlayers,
                     Scene = lobbyScene,
                     SceneManager = _sceneManager
                 }
