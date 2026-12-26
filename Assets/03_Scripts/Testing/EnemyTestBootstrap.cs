@@ -20,6 +20,8 @@ public class EnemyTestBootstrap : MonoBehaviour, INetworkRunnerCallbacks
     [SerializeField] private NetworkPrefabRef playerPrefab;
     [SerializeField] private Transform spawnPoint;
     [SerializeField] private bool disableOtherMainCameras = true;
+    [Tooltip("환풍구 통과는 CalicoCat, 차단은 다른 품종으로 확인합니다.")]
+    [SerializeField] private CatType testCatType = CatType.BlackCat;
 
     private const string SessionName = "EnemyTest";
     private const string MainCameraTag = "MainCamera";
@@ -77,7 +79,12 @@ public class EnemyTestBootstrap : MonoBehaviour, INetworkRunnerCallbacks
             playerPrefab,
             origin.position,
             origin.rotation,
-            inputAuthority: _runner.LocalPlayer
+            inputAuthority: _runner.LocalPlayer,
+            onBeforeSpawned: (runner, obj) =>
+            {
+                PlayerData data = obj.GetComponent<PlayerData>();
+                if (data != null) data.SelectedCatType = testCatType;
+            }
         );
 
         if (_spawnedPlayer == null)
