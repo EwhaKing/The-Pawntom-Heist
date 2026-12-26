@@ -76,6 +76,15 @@ namespace Pawntom.Lobby
             return hasHost;
         }
 
+        /// <summary>접속자 전원의 로비 데이터가 등록된 뒤에만 시작한다.</summary>
+        public static bool CanStartGame(LobbyParticipant[] participants, int count, int connectedCount)
+        {
+            if (participants == null || connectedCount < 1 || connectedCount > MaxPlayers ||
+                count != connectedCount || count > participants.Length)
+                return false;
+            return CanStartGame(participants, count);
+        }
+
         /// <summary>스팀 연동 전 기본 이름. 슬롯 0 → "Player 1".</summary>
         public static string DefaultPlayerName(int slotIndex)
         {

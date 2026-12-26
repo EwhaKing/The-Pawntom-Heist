@@ -153,6 +153,48 @@ namespace Pawntom.Lobby.Tests
             Assert.IsFalse(LobbyRules.CanStartGame(list, -1));
         }
 
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void CanStartGame_FullyRegisteredTeam_AllowsOneThroughFour(int size)
+        {
+            var team = new LobbyParticipant[size];
+            team[0] = Host(true);
+            for (int i = 1; i < size; i++) team[i] = Guest(true, true);
+            Assert.IsTrue(LobbyRules.CanStartGame(team, size, size));
+        }
+
+        [Test]
+        public void CanStartGame_NewGuestWithoutLobbyData_BlocksStart()
+        {
+            var buffer = new[] { Host(true), Guest(true, true), Guest(true, true), Guest(true, true) };
+            Assert.IsFalse(LobbyRules.CanStartGame(buffer, 1, 2));
+            Assert.IsFalse(LobbyRules.CanStartGame(buffer, 3, 4));
+        }
+
+        [Test]
+        public void CanStartGame_DepartedGuestData_BlocksUntilRemoved()
+        {
+            var buffer = new[] { Host(true), Guest(true, true) };
+            Assert.IsFalse(LobbyRules.CanStartGame(buffer, 2, 1));
+            Assert.IsTrue(LobbyRules.CanStartGame(buffer, 1, 1));
+        }
+
+        [TestCase(0)]
+        [TestCase(5)]
+        public void CanStartGame_UnsupportedTeamSize_Blocks(int connected)
+        {
+            var buffer = new[] { Host(true), Guest(true, true), Guest(true, true), Guest(true, true), Guest(true, true) };
+            Assert.IsFalse(LobbyRules.CanStartGame(buffer, connected, connected));
+        }
+
+        [Test]
+        public void CanStartGame_MissingGuestBuffer_DoesNotClamp()
+        {
+            Assert.IsFalse(LobbyRules.CanStartGame(new[] { Host(true) }, 2, 2));
+        }
+
         // ---- DefaultPlayerName ----
 
         [TestCase(0, "Player 1")]

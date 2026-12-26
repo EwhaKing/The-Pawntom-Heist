@@ -261,7 +261,7 @@ public class LobbyManager : MonoBehaviour
         foreach (LobbyPlayerData playerData in _playerDataMap.Values)
         {
             if (count >= _participantBuffer.Length)
-                break;
+                return false;
 
             _participantBuffer[count++] = new LobbyParticipant(
                 lobbyState.IsHost(playerData.PlayerRef),
@@ -270,7 +270,14 @@ public class LobbyManager : MonoBehaviour
             );
         }
 
-        return LobbyRules.CanStartGame(_participantBuffer, count);
+        NetworkRunner runner = NetworkManager.Instance != null ? NetworkManager.Instance.Runner : null;
+        if (runner == null || !runner.IsRunning)
+            return false;
+        int connectedCount = 0;
+        foreach (PlayerRef player in runner.ActivePlayers)
+            connectedCount++;
+        // 입장 직후 로비 데이터가 아직 없는 참가자를 빼고 시작하지 않는다.
+        return LobbyRules.CanStartGame(_participantBuffer, count, connectedCount);
     }
 
     public bool IsLocalPlayerHost()
