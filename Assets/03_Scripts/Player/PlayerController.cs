@@ -60,6 +60,7 @@ public class PlayerController : NetworkBehaviour
     private PlayerData _playerData;
     private InventoryManager _inventory;
     private PlayerParkour _parkour;
+    private CharacterController _body;
 
     public float WalkSpeed => walkSpeed;
     public float SprintSpeed => sprintSpeed;
@@ -75,7 +76,8 @@ public class PlayerController : NetworkBehaviour
         _playerData = GetComponent<PlayerData>();
         _inventory = GetComponent<InventoryManager>();
         _parkour = GetComponent<PlayerParkour>();
-        _ventTraveler = new VentTraveler(transform, GetComponent<CharacterController>());
+        _body = GetComponent<CharacterController>();
+        _ventTraveler = new VentTraveler(transform, _body);
 
         if (playerCamera != null)
         {
@@ -224,6 +226,7 @@ public class PlayerController : NetworkBehaviour
         if (VentState == VentPhase.None)
         {
             TryStartleHop();
+            StepBackFromVaultDoor();
         }
 
         if (!GetInput(out NetworkInputData input)) { return; }
@@ -622,6 +625,18 @@ public class PlayerController : NetworkBehaviour
         VentElapsed = 0f;
         VentLockTimer = TickTimer.None;
         VentInteractHeld = true; // 키를 누른 채 되살아나도 한 번 떼기 전까지는 누름으로 세지 않는다
+    }
+
+    // 금고 문이 열리는 동안 그 앞에 서 있으면 문에 몸이 뚫리지 않게 뒤로 물러난다.
+    // 호스트와 내 클라이언트(예측)가 각자의 문을 보고 같은 규칙으로 움직인다.
+    private void StepBackFromVaultDoor()
+    {
+        if ((Object.HasStateAuthority || Object.HasInputAuthority) && !IsParkourActive &&
+            VaultDoorView.TryStepBack(transform.position, _body.radius * transform.lossyScale.x, _controller.Velocity,
+                Runner.DeltaTime, out Vector3 step))
+        {
+            _body.Move(step);
+        }
     }
 
     private void HandleMove(Vector2 moveInput, bool isSprinting)
