@@ -5,6 +5,7 @@ using Fusion.Sockets;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Pawntom.Lobby;
 
 /// <summary>
 /// NetworkManager : Fusion 네트워크의 생성, 시작, 종료 및 콜백 수신을 담당합니다.
@@ -40,13 +41,20 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
     private bool _isStarting;
     private bool _isStopping;
     private bool _isQuitting;
+    private bool _skipsClosedRoom; // 지금 써 본 이름이 닫힌 방이면 세션을 끝내지 않고 다음 이름으로 넘어간다.
     private Task _stopTask;
     private GameObject _runnerObject;
     private readonly Dictionary<PlayerRef, CatType> _selectedCatTypes = new();
     public NetworkRunner Runner => _runner;
 
+    /// <summary>방에 붙이는 표시. 참가자는 이 값이 같은 방만 찾는다(혼자 쓰는 튜토리얼 방에 들어가지 않는다).</summary>
+    private const string RoomGroupKey = "room";
+
     /// <summary>
     /// Fusion 네트워크 시작
+    ///
+    /// Host: sessionName으로 방을 만든다. 그 이름의 방이 이미 게임을 시작해 닫혀 있으면 다음 이름으로 만든다(<see cref="RoomNameRule"/>).
+    /// Client: sessionName으로 만든 방 가운데 지금 열려 있는 방에 들어간다.
     /// </summary>
     public async Task<bool> StartNetworkGame(GameMode mode, string sessionName = "TestRoom")
     {
@@ -68,23 +76,27 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
         try
         {
             ConnectionStarted?.Invoke();
-            CreateRunner();
-            startingRunner = _runner;
 
             SceneRef lobbyScene = SceneRef.FromIndex(SceneManager.GetActiveScene().buildIndex);
+            StartGameResult result;
+            int roomIndex = 0;
 
-            StartGameResult result = await startingRunner.StartGame(
-                new StartGameArgs
-                {
-                    GameMode = mode,
-                    SessionName = sessionName,
-                    Scene = lobbyScene,
-                    SceneManager = _sceneManager
-                }
-            );
+            while (true)
+            {
+                CreateRunner();
+                startingRunner = _runner;
+                _skipsClosedRoom = mode == GameMode.Host && RoomNameRule.HasNext(roomIndex);
 
-            // 종료 콜백이 StartGame의 비동기 결과보다 먼저 도착할 수 있습니다.
-            if (_isStopping || !ReferenceEquals(startingRunner, _runner)) return false;
+                result = await startingRunner.StartGame(CreateStartArgs(mode, sessionName, roomIndex, lobbyScene));
+
+                // 종료 콜백이 StartGame의 비동기 결과보다 먼저 도착할 수 있습니다.
+                if (_isQuitting || _isStopping || !ReferenceEquals(startingRunner, _runner)) return false;
+                if (!IsSkippableClosedRoom(result.ShutdownReason)) break;
+
+                Debug.Log($"[NetworkManager] 닫힌 방을 건너뜁니다: {RoomNameRule.NameAt(sessionName, roomIndex)}");
+                DiscardRunner(startingRunner);
+                roomIndex++;
+            }
 
             if (!result.Ok)
             {
@@ -97,7 +109,7 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
                 return false;
             }
 
-            Debug.Log($"[NetworkManager] 세션 접속 성공: " + $"{sessionName}, Mode: {mode}");
+            Debug.Log($"[NetworkManager] 세션 접속 성공: {startingRunner.SessionInfo?.Name}, Mode: {mode}");
 
             ConnectionSucceeded?.Invoke();
             return true;
@@ -113,8 +125,41 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
         finally
         {
             // 이전 접속 시도의 늦은 완료가 새 접속 시도의 잠금을 풀면 안 됩니다.
-            if (ReferenceEquals(startingRunner, _runner)) _isStarting = false;
+            if (ReferenceEquals(startingRunner, _runner))
+            {
+                _isStarting = false;
+                _skipsClosedRoom = false;
+            }
         }
+    }
+
+    private StartGameArgs CreateStartArgs(GameMode mode, string sessionName, int roomIndex, SceneRef scene)
+    {
+        return new StartGameArgs
+        {
+            GameMode = mode,
+            // 참가자는 이름을 정하지 않는다. 방장이 몇 번째 이름으로 열었든, 열려 있는 방을 서버가 찾아 준다(닫힌 방은 걸러진다).
+            SessionName = mode == GameMode.Client ? null : RoomNameRule.NameAt(sessionName, roomIndex),
+            SessionProperties = new Dictionary<string, SessionProperty> { { RoomGroupKey, sessionName } },
+            Scene = scene,
+            SceneManager = _sceneManager
+        };
+    }
+
+    /// <summary>방을 만들려던 이름이 닫힌 방(게임 중이거나, 로딩 도중 꺼져 서버에 남은 방)에 막혔고 더 써 볼 이름이 있는가.</summary>
+    private bool IsSkippableClosedRoom(ShutdownReason reason)
+    {
+        return _isStarting && _skipsClosedRoom && reason == ShutdownReason.GameClosed;
+    }
+
+    /// <summary>접속에 실패한 Runner만 치웁니다. 세션이 시작된 적이 없으므로 로비 복귀 절차는 거치지 않습니다.</summary>
+    private void DiscardRunner(NetworkRunner runner)
+    {
+        if (runner != null) runner.RemoveCallbacks(this);
+        if (_runnerObject != null) Destroy(_runnerObject);
+        _runnerObject = null;
+        _runner = null;
+        _sceneManager = null;
     }
 
     private void CreateRunner()
@@ -305,13 +350,10 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
         }
         finally
         {
-            if (runner != null) runner.RemoveCallbacks(this);
-            if (_runnerObject != null) Destroy(_runnerObject);
-            _runnerObject = null;
-            _runner = null;
-            _sceneManager = null;
+            DiscardRunner(runner);
             _selectedCatTypes.Clear();
             _isStarting = false;
+            _skipsClosedRoom = false;
             _isStopping = false;
         }
 
@@ -325,7 +367,7 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
             ShutdownReason.GameNotFound => "참가할 방이 없습니다. 방이 열려 있는지 확인해 주세요.",
             ShutdownReason.GameIsFull => "방이 가득 찼습니다. 다른 방에 참가해 주세요.",
             ShutdownReason.GameClosed => "방이 종료되었습니다. 다시 방을 만들거나 참가해 주세요.",
-            ShutdownReason.GameIdAlreadyExists => "같은 이름의 방이 이미 있습니다. 방 참가를 이용해 주세요.",
+            ShutdownReason.GameIdAlreadyExists or ShutdownReason.ServerInRoom => "같은 이름의 방이 이미 있습니다. 방 참가를 이용해 주세요.",
             _ => "서버와의 연결이 종료되었습니다. 네트워크 상태를 확인한 뒤 다시 접속해 주세요."
         };
     }
@@ -410,6 +452,7 @@ public class NetworkManager : PawntomSingleton<NetworkManager>, INetworkRunnerCa
     public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason) //Runner가 완전히 종료됐다.
     {
         Debug.Log($"[Fusion] Shutdown : {shutdownReason}");
+        if (ReferenceEquals(runner, _runner) && IsSkippableClosedRoom(shutdownReason)) return; // StartNetworkGame이 다음 이름으로 이어서 만든다.
         _ = EndSessionAsync(runner, GetSessionEndMessage(shutdownReason));
     }
 
