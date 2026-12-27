@@ -201,6 +201,12 @@ public class ControllableLight : NetworkBehaviour
                 continue;
             }
 
+            // 경보등은 방의 전등이 아니다. 함께 모으면 평소에도 켜지고, 구역 소등에 꺼진다.
+            if (candidate.GetComponentInParent<AlarmBeacon>(true) != null)
+            {
+                continue;
+            }
+
             Vector3 p = candidate.transform.position;
             bool insideRoom = Shape != null
                 ? Shape.ContainsXZ(p)

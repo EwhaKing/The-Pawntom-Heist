@@ -86,10 +86,6 @@ public sealed class StageHudInstaller : MonoBehaviour
                                         "모두로비로나가기방장이끝내면함께돌아갑니다는중그외개아이템 $,×x1.2/#" +
                                         "가방득찼너무멀어요로막혀있이미누군쓰러진상태에서주울수가져갔");
 
-        // 경보 덮개는 HUD 문구보다 아래(피격 번쩍임 850 바로 밑)에 둔다.
-        Canvas alarmCanvas = _factory.CreateCanvas("StageAlarmCanvas", StageHudTheme.AlarmSortingOrder, transform);
-        alarmCanvas.gameObject.AddComponent<AlarmOverlayView>().Build(_factory, alarmCanvas.transform, _sprites);
-
         Canvas hudCanvas = _factory.CreateCanvas("StageHudCanvas", StageHudTheme.HudSortingOrder, transform);
         hudCanvas.gameObject.AddComponent<CastBarView>().Build(_factory, hudCanvas.transform, _sprites);
         hudCanvas.gameObject.AddComponent<VentBlockedHintView>().Build(_factory, hudCanvas.transform);

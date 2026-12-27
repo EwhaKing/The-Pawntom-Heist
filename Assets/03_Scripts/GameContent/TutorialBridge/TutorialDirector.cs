@@ -689,7 +689,7 @@ namespace Pawntom.TutorialBridge
             // 출발 버튼으로 정식 결과 상태가 되면 그 시점에 정산을 띄운다(7-10 경로보다 먼저 올 수 있다).
             if (next == GameState.Result)
             {
-                // 출발 버튼을 누른 순간 사이렌과 붉은 화면을 끈다(서서히 잦아든다).
+                // 출발 버튼을 누른 순간 사이렌과 붉은 조명을 끈다(서서히 잦아든다).
                 TutorialCatnipAlarm alarm = FindFirstObjectByType<TutorialCatnipAlarm>();
 
                 if (alarm != null && alarm.IsRunning)

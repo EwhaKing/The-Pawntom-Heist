@@ -70,6 +70,7 @@ public enum SfxId
     PanelHumLoop = 104,
     PanelConnect = 105,
     KeyboardType = 106,
+    AlarmStart = 107,
 
     // 화면(UI)
     UiClick = 120,

@@ -1,20 +1,18 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 
 namespace Pawntom.TutorialBridge
 {
     /// <summary>
-    /// 캣닢을 손에 넣은 순간의 "비상" 연출. 금고가 부서지며 사라지고, 사이렌이 울리고, 화면 전체가 붉게 깜박인다.
+    /// 캣닢을 손에 넣은 순간의 "비상" 연출. 금고가 부서지며 사라지고 맵에 경보가 울린다.
     /// <para>
     /// 금고(<see cref="TutorialVault"/>)의 <c>onOpened</c> 이벤트에 <see cref="Trigger"/> 를 연결해 쓴다.
     /// 금고 코드/튜토리얼 진행 신호는 건드리지 않는다.
     /// </para>
     /// <para>
-    /// 붉은 화면은 런타임에 만든 전역 Volume(색상 필터 + 비네트 + 블룸)이다. 플레이어 카메라는 평소에
-    /// 후처리를 꺼 두므로, 경보가 시작될 때만 켜고 끝나면(<see cref="Stop"/>/파괴) 원래대로 돌려 둔다.
-    /// 경보음과 금고가 깨지는 소리는 본편과 같은 녹음을 쓴다(<see cref="GameSfx"/>).
+    /// 경보의 모습과 사이렌은 본편과 같은 <see cref="MapAlarm"/> 이 낸다. 화면에는 아무것도 덮지 않고 맵의 조명이 붉어진다.
+    /// 금고가 깨지는 소리도 본편과 같은 녹음을 쓴다(<see cref="GameSfx"/>).
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
@@ -28,28 +26,12 @@ namespace Pawntom.TutorialBridge
         [SerializeField, Min(0f)] private float shakeAmount = 0.05f;
         [SerializeField, Range(0, 40)] private int debrisCount = 22;
 
-        [Header("붉은 화면")]
-        [SerializeField] private Color filterColor = new Color(1f, 0.13f, 0.1f, 1f);
-        [SerializeField] private float postExposure = 0.5f;
-        [SerializeField] private Color vignetteColor = new Color(0.25f, 0f, 0f, 1f);
-        [SerializeField, Range(0f, 1f)] private float vignetteIntensity = 0.36f;
-        [SerializeField, Range(0f, 1f)] private float bloomIntensity = 0.6f;
-        [Tooltip("화면이 가장 약해지는 때의 세기(1이면 깜박이지 않는다)")]
-        [SerializeField, Range(0f, 1f)] private float pulseMinWeight = 0.62f;
-        [SerializeField, Min(0.1f)] private float fadeInSeconds = 0.7f;
-
-        [Header("경보음")]
-        [SerializeField, Range(0f, 1f)] private float alarmLevel = 1f;
-        [Tooltip("붉은 화면이 한 번 밝아졌다 어두워지는 길이(초)")]
-        [SerializeField, Min(0.5f)] private float sirenCycleSeconds = 2.4f;
+        [Header("맵 경보")]
+        [Tooltip("조명과 경보등, 사이렌을 맡는 씬의 맵 경보. 비워 두면 씬에서 찾는다")]
+        [SerializeField] private MapAlarm mapAlarm;
 
         private bool _triggered;
         private bool _stopped;
-        private Volume _volume;
-        private VolumeProfile _profile;
-        private SfxLoop _siren;
-        private UniversalAdditionalCameraData _cameraData;
-        private bool _cameraPostWas;
         private Renderer[] _vaultRenderers;
         private Collider[] _vaultColliders;
         private Vector3 _vaultHome;
@@ -70,17 +52,36 @@ namespace Pawntom.TutorialBridge
             }
 
             _triggered = true;
-            StartCoroutine(RunAlarm());
+
+            if (mapAlarm == null)
+            {
+                mapAlarm = FindFirstObjectByType<MapAlarm>();
+            }
+
+            if (mapAlarm != null)
+            {
+                mapAlarm.Begin(vaultRoot != null ? vaultRoot.transform.position : transform.position);
+            }
+            else
+            {
+                Debug.LogWarning("[TutorialCatnipAlarm] 씬에 MapAlarm 이 없어 경보 조명과 사이렌이 나오지 않습니다.", this);
+            }
+
             if (vaultRoot != null)
             {
                 StartCoroutine(BreakVault());
             }
         }
 
-        /// <summary>경보를 끈다(화면과 소리를 서서히 되돌린다).</summary>
+        /// <summary>경보를 끈다(조명과 소리가 서서히 돌아온다).</summary>
         public void Stop()
         {
             _stopped = true;
+
+            if (mapAlarm != null)
+            {
+                mapAlarm.End();
+            }
         }
 
         private void OnEnable()
@@ -94,8 +95,7 @@ namespace Pawntom.TutorialBridge
             TutorialDirector.LocalPlayerDied -= HandlePlayerDied;
             TutorialDirector.StageResumed -= HandleStageResumed;
 
-            // 경보 도중 꺼지면 코루틴이 정리 없이 멈춘다. 카메라 후처리·사이렌·붉은 화면 볼륨이 남지 않게 여기서 되돌린다.
-            Cleanup();
+            EndMapAlarm();
         }
 
         // 사망 재시도로 단계가 다시 시작되면, 이 연출이 부순 금고를 되살리고 경보를 다시 쓸 수 있게 되돌린다.
@@ -116,7 +116,7 @@ namespace Pawntom.TutorialBridge
             _triggered = false;
             _stopped = false;
             StopAllCoroutines();
-            Cleanup();
+            EndMapAlarm();
 
             if (vaultRoot == null)
             {
@@ -159,7 +159,7 @@ namespace Pawntom.TutorialBridge
             }
         }
 
-        // 죽으면 경보를 끈다. 새로 깨어난 뒤에도 사이렌·붉은 화면이 남지 않게 한다.
+        // 죽으면 경보를 끈다. 새로 깨어난 뒤에도 사이렌과 붉은 조명이 남지 않게 한다.
         private void HandlePlayerDied()
         {
             if (IsRunning)
@@ -168,145 +168,12 @@ namespace Pawntom.TutorialBridge
             }
         }
 
-        private void OnDestroy()
+        private void EndMapAlarm()
         {
-            Cleanup();
-        }
-
-        // ───────── 경보(화면 + 소리) ─────────
-
-        private IEnumerator RunAlarm()
-        {
-            BuildVolume();
-            _siren = GameSfx.Loop(SfxId.AlarmLoop, Vector3.zero, 0f, 0.05f);
-
-            float start = Time.unscaledTime;
-            float fade = 0f;
-
-            while (!_stopped)
+            if (mapAlarm != null)
             {
-                float t = Time.unscaledTime - start;
-                fade = Mathf.Min(1f, fade + Time.unscaledDeltaTime / fadeInSeconds);
-
-                float wave = 0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * t / sirenCycleSeconds);
-                float weight = Mathf.Lerp(pulseMinWeight, 1f, wave);
-
-                if (_volume != null)
-                {
-                    _volume.weight = weight * Mathf.SmoothStep(0f, 1f, fade);
-                }
-
-                _siren.SetLevel(alarmLevel * fade);
-
-                yield return null;
+                mapAlarm.EndNow();
             }
-
-            // 서서히 꺼짐
-            float outTime = 0.8f;
-            for (float e = 0f; e < outTime; e += Time.unscaledDeltaTime)
-            {
-                float k = 1f - e / outTime;
-                if (_volume != null)
-                {
-                    _volume.weight *= k;
-                }
-
-                _siren.SetLevel(alarmLevel * k);
-
-                yield return null;
-            }
-
-            Cleanup();
-        }
-
-        private void BuildVolume()
-        {
-            _profile = ScriptableObject.CreateInstance<VolumeProfile>();
-            _profile.name = "CatnipAlarmProfile";
-
-            ColorAdjustments adjust = _profile.Add<ColorAdjustments>(true);
-            adjust.colorFilter.Override(filterColor);
-            adjust.postExposure.Override(postExposure);
-            adjust.saturation.Override(25f);
-            adjust.contrast.Override(15f);
-
-            Vignette vignette = _profile.Add<Vignette>(true);
-            vignette.color.Override(vignetteColor);
-            vignette.intensity.Override(vignetteIntensity);
-            vignette.smoothness.Override(0.65f);
-
-            Bloom bloom = _profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.85f);
-            bloom.intensity.Override(bloomIntensity);
-            bloom.scatter.Override(0.6f);
-            bloom.tint.Override(new Color(1f, 0.45f, 0.4f, 1f));
-
-            GameObject go = new GameObject("CatnipAlarmVolume");
-            go.transform.SetParent(transform, false);
-            _volume = go.AddComponent<Volume>();
-            _volume.isGlobal = true;
-            _volume.priority = 200f;
-            _volume.weight = 0f;
-            _volume.sharedProfile = _profile;
-
-            EnableCameraPostProcessing();
-        }
-
-        // 플레이어 카메라는 후처리가 꺼져 있다. 경보 동안만 켠다.
-        private void EnableCameraPostProcessing()
-        {
-            Camera cam = FindPlayerCamera();
-            if (cam == null)
-            {
-                return;
-            }
-
-            _cameraData = cam.GetUniversalAdditionalCameraData();
-            _cameraPostWas = _cameraData.renderPostProcessing;
-            _cameraData.renderPostProcessing = true;
-        }
-
-        private static Camera FindPlayerCamera()
-        {
-            TutorialDirector director = TutorialDirector.Active;
-            Transform player = director != null ? director.LocalPlayerTransform : null;
-            if (player != null)
-            {
-                foreach (Camera cam in player.GetComponentsInChildren<Camera>(true))
-                {
-                    if (cam.targetTexture == null)
-                    {
-                        return cam;
-                    }
-                }
-            }
-
-            Camera main = Camera.main;
-            return main != null && main.targetTexture == null ? main : null;
-        }
-
-        private void Cleanup()
-        {
-            if (_cameraData != null)
-            {
-                _cameraData.renderPostProcessing = _cameraPostWas;
-                _cameraData = null;
-            }
-
-            if (_volume != null)
-            {
-                Destroy(_volume.gameObject);
-                _volume = null;
-            }
-
-            if (_profile != null)
-            {
-                Destroy(_profile);
-                _profile = null;
-            }
-
-            _siren.Stop(0.1f);
-            _siren = default;
         }
 
         // ───────── 금고 파괴 ─────────

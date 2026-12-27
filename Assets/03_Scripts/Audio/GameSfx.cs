@@ -17,7 +17,7 @@ public sealed class GameSfx : MonoBehaviour
 {
     private const string BankPath = "Audio/SfxBank";
     private const int ShotVoices = 26;
-    private const int LoopVoices = 14;
+    private const int LoopVoices = 18;
     private const float WallCheckSeconds = 0.15f;
     private const float WallSmoothing = 9f;   // 문이 닫히는 순간 소리가 뚝 바뀌지 않게
     private const float WallMinHeight = 2.2f; // 이보다 낮거나 좁은 것(가구, 진열장, 기둥)은 소리를 막지 않는다
@@ -128,16 +128,20 @@ public sealed class GameSfx : MonoBehaviour
     }
 
     /// <summary>계속 나는 소리를 시작한다. 받은 손잡이로 크기를 바꾸거나 끈다.</summary>
-    public static SfxLoop Loop(SfxId id, Vector3 position, float level = 1f, float fadeInSeconds = 0.4f)
+    /// <param name="playedSeconds">
+    /// 녹음의 어디부터 낼지: 처음부터 이만큼 이미 울린 것처럼 이어 낸다(여러 대가 같은 박자로 울려야 할 때).
+    /// 음수면 매번 다른 곳에서 시작한다.
+    /// </param>
+    public static SfxLoop Loop(SfxId id, Vector3 position, float level = 1f, float fadeInSeconds = 0.4f, float playedSeconds = -1f)
     {
-        return Instance != null ? Instance.StartLoop(id, position, null, level, fadeInSeconds) : default;
+        return Instance != null ? Instance.StartLoop(id, position, null, level, fadeInSeconds, playedSeconds) : default;
     }
 
     /// <summary>움직이는 것을 따라다니며 계속 나는 소리를 시작한다.</summary>
     public static SfxLoop Loop(SfxId id, Transform follow, float level = 1f, float fadeInSeconds = 0.4f)
     {
         return Instance != null && follow != null
-            ? Instance.StartLoop(id, follow.position, follow, level, fadeInSeconds)
+            ? Instance.StartLoop(id, follow.position, follow, level, fadeInSeconds, -1f)
             : default;
     }
 
@@ -297,7 +301,7 @@ public sealed class GameSfx : MonoBehaviour
 
     // ───────── 계속 나는 소리 ─────────
 
-    private SfxLoop StartLoop(SfxId id, Vector3 position, Transform follow, float level, float fadeInSeconds)
+    private SfxLoop StartLoop(SfxId id, Vector3 position, Transform follow, float level, float fadeInSeconds, float playedSeconds)
     {
         if (!_channels.TryGetValue((int)id, out Channel channel))
         {
@@ -331,7 +335,9 @@ public sealed class GameSfx : MonoBehaviour
             voice.Source.pitch = 1f;
             ApplyVolume(voice);
             voice.Source.Play();
-            voice.Source.time = Random.value * Mathf.Max(0f, clip.length - 0.1f); // 여러 대가 같은 박자로 울리지 않게
+            voice.Source.time = playedSeconds >= 0f
+                ? Mathf.Min(playedSeconds % clip.length, clip.length - 0.01f)
+                : Random.value * Mathf.Max(0f, clip.length - 0.1f); // 여러 대가 같은 박자로 울리지 않게
             Count(id);
             return new SfxLoop(this, i, voice.Ticket);
         }

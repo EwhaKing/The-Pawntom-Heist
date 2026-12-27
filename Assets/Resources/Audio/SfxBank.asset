@@ -620,13 +620,13 @@ MonoBehaviour:
   - id: 103
     clips:
     - {fileID: 8300000, guid: 297115f65a030d44cb6bb1b186dab462, type: 3}
-    volume: 0.374
+    volume: 0.4952
     pitchJitter: 0
     volumeJitter: 0
-    near: 0
-    far: 0
+    near: 5
+    far: 60
     cooldown: 0
-    maxVoices: 1
+    maxVoices: 3
     ambient: 0
   - id: 104
     clips:
@@ -663,6 +663,17 @@ MonoBehaviour:
     near: 0
     far: 0
     cooldown: 0.3
+    maxVoices: 1
+    ambient: 0
+  - id: 107
+    clips:
+    - {fileID: 8300000, guid: f278e004aec74a74fa328f84ae35462f, type: 3}
+    volume: 0.5825
+    pitchJitter: 0
+    volumeJitter: 0
+    near: 0
+    far: 0
+    cooldown: 1
     maxVoices: 1
     ambient: 0
   - id: 120

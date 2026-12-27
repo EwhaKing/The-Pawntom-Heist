@@ -6,7 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 세상에서 나는 소리. 문·금고·조명·스프링클러·분전반·경보와 고양이들의 발소리·점프·비명을,
+/// 세상에서 나는 소리. 문·금고·조명·스프링클러·분전반·맵 경보와 고양이들의 발소리·점프·비명을,
 /// 이미 모든 피어에 복제된 상태가 바뀌는 것을 보고 낸다. 게임 코드는 소리를 모른다(이 파일이 일방적으로 지켜본다).
 /// 적의 소리는 적 프리팹의 <see cref="Pawntom.EnemyBridge.EnemyVoice"/> 가 낸다.
 /// </summary>
@@ -16,8 +16,9 @@ public sealed class WorldSfx : MonoBehaviour
     // 씬이 열린 직후에는 문·조명이 한꺼번에 처음 상태로 맞춰진다. 그동안은 지켜보기만 한다.
     private const float SettleSeconds = 1.5f;
 
-    private const float AlarmLoudSeconds = 7f;   // 처음에는 크게, 그 뒤로는 말소리와 발소리가 들리게 물러난다
-    private const float AlarmQuietLevel = 0.3f;
+    private const float SirenHeadquartersLevel = 0.5f; // 본부에서는 멀리서 들린다
+    private const float LightsOutLevel = 2.2f;         // 맵 전체의 불이 내려가는 소리는 방 하나를 끄는 소리보다 크고 무겁다
+    private const float LightsOutPitch = 0.62f;
     private const float OwnStepLevel = 0.62f;    // 내 발소리는 쉬지 않고 들리므로 남의 것보다 작게
     private const float WalkStepLevel = 0.6f;
     private const float TeleportDistance = 1.6f; // 한 프레임에 이보다 멀리 갔으면 걸은 것이 아니다
@@ -85,8 +86,8 @@ public sealed class WorldSfx : MonoBehaviour
     private bool _scanned;
     private float _scanAt;
     private float _listenFrom;
-    private SfxLoop _alarm;
-    private float _alarmSince;
+    private readonly AlarmSirens _sirens = new AlarmSirens();
+    private bool _alarmHeard;
     private float _nextHeartbeat;
     private AmbienceSfx _ambience;
 
@@ -111,6 +112,7 @@ public sealed class WorldSfx : MonoBehaviour
         VaultHackFlow.LocalHackStarted += HandleVaultTouched;
         RuleManager.StageResultReady += HandleStageResult;
         RuleManager.DepartureRejected += HandleDepartureRejected;
+        MapAlarm.LightWentOut += HandleLightWentOut;
     }
 
     private void OnDisable()
@@ -128,6 +130,7 @@ public sealed class WorldSfx : MonoBehaviour
         VaultHackFlow.LocalHackStarted -= HandleVaultTouched;
         RuleManager.StageResultReady -= HandleStageResult;
         RuleManager.DepartureRejected -= HandleDepartureRejected;
+        MapAlarm.LightWentOut -= HandleLightWentOut;
     }
 
     private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -144,8 +147,8 @@ public sealed class WorldSfx : MonoBehaviour
         _vault = null;
         _scanned = false;
         _scanAt = Time.time + 0.5f;
-        _alarm.Stop(0.5f);
-        _alarm = default;
+        _sirens.Stop(0.5f);
+        _alarmHeard = false;
         StopHums();
     }
 
@@ -371,26 +374,44 @@ public sealed class WorldSfx : MonoBehaviour
 
     private void WatchAlarm()
     {
-        bool active = CatnipAlarm.IsActive;
+        MapAlarm alarm = MapAlarm.Current;
 
-        if (active && !_alarm.IsPlaying)
+        if (alarm == null)
         {
-            _alarm = GameSfx.Loop(SfxId.AlarmLoop, Vector3.zero, 1f, 0.15f);
-            _alarmSince = Time.time;
-        }
-        else if (!active && _alarm.IsPlaying)
-        {
-            _alarm.Stop(0.8f);
-            _alarm = default;
+            if (_alarmHeard)
+            {
+                _alarmHeard = false;
+                _sirens.Stop(1f);
+            }
+
+            return;
         }
 
-        if (active)
+        float elapsed = alarm.Elapsed;
+
+        if (!_alarmHeard)
         {
-            float fading = Mathf.Clamp01((Time.time - _alarmSince - AlarmLoudSeconds) / 4f);
-            float level = Mathf.Lerp(1f, AlarmQuietLevel, fading);
-            bool indoors = _ambience == null || _ambience.Place != SoundPlace.Headquarters;
-            _alarm.SetLevel(indoors ? level : level * 0.4f); // 본부에서는 멀리서 들린다
+            _alarmHeard = true;
+
+            // 이미 울리던 경보에 늦게 들어왔으면 전기가 내려가는 소리는 지나간 일이다.
+            if (elapsed < 1f)
+            {
+                GameSfx.Play(SfxId.AlarmStart);
+            }
         }
+
+        GameSfx sfx = GameSfx.Instance;
+
+        if (sfx != null && sfx.HasEar)
+        {
+            bool headquarters = _ambience != null && _ambience.Place == SoundPlace.Headquarters;
+            _sirens.Tick(sfx.Ear, elapsed, AlarmLightRule.SirenLevel(elapsed) * (headquarters ? SirenHeadquartersLevel : 1f));
+        }
+    }
+
+    private static void HandleLightWentOut(Vector3 position)
+    {
+        GameSfx.PlayAt(SfxId.LightSwitch, position, LightsOutLevel, LightsOutPitch);
     }
 
     private static void HandleCabinetTouched(SecurityNode cabinet)

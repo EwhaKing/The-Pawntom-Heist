@@ -1,0 +1,496 @@
+fileFormatVersion: 2
+guid: 19b7e95b38d1841468edfcb154df5e15
+ModelImporter:
+  serializedVersion: 24300
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_AlarmBeam
+    second: {fileID: 2100000, guid: a1aa205551d54d94294437bb5d405c26, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_AlarmBulb
+    second: {fileID: 2100000, guid: 33af7728917569344ba2965e652fafc5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_AlarmBulbLit
+    second: {fileID: 2100000, guid: 1f85521a034e6a148b31bcec9d813cd3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_AlarmGlass
+    second: {fileID: 2100000, guid: 15a2418ba5412cf4ca9e78deacfbc858, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_AlarmGlassLit
+    second: {fileID: 2100000, guid: 0fc018d316bb33f428f44c2b497e07ee, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_AlarmHalo
+    second: {fileID: 2100000, guid: b6832c42bf13a44499699e8b7690cce0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Amethyst
+    second: {fileID: 2100000, guid: 5681b6555a6830c46aab85f3b0705eed, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Balloon
+    second: {fileID: 2100000, guid: adb1aa80af3e9184bbd1011d0b92485f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Bone
+    second: {fileID: 2100000, guid: c0558142cbd85a049aae6919366c4a11, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Bronze
+    second: {fileID: 2100000, guid: d28b1d1e767f0a24cb40f8830ff0fd20, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Carton
+    second: {fileID: 2100000, guid: 1997b1ddd1db9d1478401236aaf72bd7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Celadon
+    second: {fileID: 2100000, guid: 455e30eda216c1447a2119afe3f9d675, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Clay
+    second: {fileID: 2100000, guid: 9e7d96eb30390944e8e1d76fbf4a1434, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_ContactShadow
+    second: {fileID: 2100000, guid: 3663cca49d238e9448df9bfa6e9230e2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Crate
+    second: {fileID: 2100000, guid: 001a4deb1202f7e42895576c7972a49c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_CrateDark
+    second: {fileID: 2100000, guid: 0573e1f0f92770a4aa11d72039af98e9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Diamond
+    second: {fileID: 2100000, guid: edc1eba55a90f4b4d9a37e5109edec1b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_DoorWood
+    second: {fileID: 2100000, guid: be47952ba47afd441bb9897651756dfc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_DuctMetal
+    second: {fileID: 2100000, guid: a07a8875967eee841a0b3026438aa98b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Emissive
+    second: {fileID: 2100000, guid: 39d1f2510e8a03b48b740d2ff6f228f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_FloorChecker
+    second: {fileID: 2100000, guid: e914cd58a8f6b044c9cd692a0cd520d1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_FloorGuide
+    second: {fileID: 2100000, guid: b8d0c88cde78af744b220b92f6057142, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_FloorMarble
+    second: {fileID: 2100000, guid: c5f3d6851bff64444b1fefb005eca096, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_FloorMarbleWide
+    second: {fileID: 2100000, guid: 9257febe0907e5041b3a319b50d36761, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_FloorParquet
+    second: {fileID: 2100000, guid: 8253a9c00bf65b44eb0e46b47e9020ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_FloorSecurity
+    second: {fileID: 2100000, guid: 4ad06d520431723409fb1f02261a4209, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_GateSteel
+    second: {fileID: 2100000, guid: cf82c7affae110141a50b0271cf08549, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Glass
+    second: {fileID: 2100000, guid: 52c78ef289d539b4eafb0ffbdccc7fcb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Globe
+    second: {fileID: 2100000, guid: d3281ec182239ee478763b58935ec47a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Gold
+    second: {fileID: 2100000, guid: 4b191771d2e2ffb499101255f3ecc44c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_GoldCatnip
+    second: {fileID: 2100000, guid: b9036131abc19a245a531395c6f03388, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_GoldDeep
+    second: {fileID: 2100000, guid: 58967317b4d665749b7b1dac0e2177ec, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HazardY
+    second: {fileID: 2100000, guid: adf2c4e92e4c86746b2e697835ccb14a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqCeil
+    second: {fileID: 2100000, guid: 87d638575b2efff498349fc600d95e74, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqCove
+    second: {fileID: 2100000, guid: 584d17f7032937f4ebd9afd6df2b4dcd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqDark
+    second: {fileID: 2100000, guid: ca06a619f2ce37645be8955078930700, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqFloor
+    second: {fileID: 2100000, guid: 0ed88b87a1050924690362df162ddbf3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqGlow
+    second: {fileID: 2100000, guid: db0915e41daf7094784e22253676560a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqPanel
+    second: {fileID: 2100000, guid: f7890c770b41206488d6460b9966906d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqPaw
+    second: {fileID: 2100000, guid: 8300b712e5323bc418da926bdcae95e0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqScreen
+    second: {fileID: 2100000, guid: 7ad3bf9fb5dcd6441811e9fdb162af59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqTile
+    second: {fileID: 2100000, guid: 9d6cf0327b7866449943742447ba698a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqTileDark
+    second: {fileID: 2100000, guid: 724e776fe8b0a834a898bccdab8dae6b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_HqTrim
+    second: {fileID: 2100000, guid: ff30ddfbb28de4248ae0e5579be45349, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Lapis
+    second: {fileID: 2100000, guid: ae8ac7f4377690745bb9c22765c975f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Leaf
+    second: {fileID: 2100000, guid: 90d918c80a546b04e9973ca979efdf36, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Linen
+    second: {fileID: 2100000, guid: 08415ebd674c2b9419235a2436e6e84b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Marble
+    second: {fileID: 2100000, guid: e87cdd3137c493346878908f3fa7defc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Medallion
+    second: {fileID: 2100000, guid: e71545fa3c0292c41b71ac84c216e71e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_MetalDark
+    second: {fileID: 2100000, guid: b1c613ab57c952c49a4f071b6d3d1fde, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_MoonPatch
+    second: {fileID: 2100000, guid: 7788bdf2644f94143b864d4b88838464, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_NightView
+    second: {fileID: 2100000, guid: 8228809457f71fc448f45f89e40a0823, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_PaintGrey
+    second: {fileID: 2100000, guid: 4f98441afa129ff4ab79f1eb39bd1f4c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Painting
+    second: {fileID: 2100000, guid: d29b45ceae4462c45ba78c12953a5791, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Painting2
+    second: {fileID: 2100000, guid: 08cc94c53910c6548ba5d4fce8ed0d7e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Plaster
+    second: {fileID: 2100000, guid: d8b3fcb79398f784f81aa9ef3d4697d6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Prints
+    second: {fileID: 2100000, guid: bb9dc6785ca66e2428bb1ba0efa9cd94, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_PrintsGlow
+    second: {fileID: 2100000, guid: f2ecb853a1b04e741b1b1fa90be56727, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Puff
+    second: {fileID: 2100000, guid: 0eaca49aaae3641428769cea1f99b6ec, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Rock
+    second: {fileID: 2100000, guid: faa0cc98f8e9ee64ca58e149f82edc8e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Rug
+    second: {fileID: 2100000, guid: 84f2b777d165c3b4d994b13d6efd9d75, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Screen
+    second: {fileID: 2100000, guid: b109f30e82aa84e4395324dbea3a972b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Spark
+    second: {fileID: 2100000, guid: adc72e235870e2148a47adad11c25212, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Steel
+    second: {fileID: 2100000, guid: e894a342b623ac447bb0ce53da515371, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Stone
+    second: {fileID: 2100000, guid: c929e3c45db92994e868a2ea0a419908, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_StoneDark
+    second: {fileID: 2100000, guid: e28ed7621b852fc4fa604d79868689e6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Turquoise
+    second: {fileID: 2100000, guid: 88140f262813e5b48a125d0145765d67, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Velvet
+    second: {fileID: 2100000, guid: 48c516c0ffe7f7a409be11b663061ddf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_WallDamaskBlue
+    second: {fileID: 2100000, guid: 67429e459eb994a41ad11bdf0beb68a7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_WallDamaskGreen
+    second: {fileID: 2100000, guid: c66b4e711a684334da527f6504b598cd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_WallDamaskRed
+    second: {fileID: 2100000, guid: c21a34a5ced36304cb4f813fe357dc12, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_WallLimestone
+    second: {fileID: 2100000, guid: 7d50eb4192b0032418dffb0d1991e029, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_WallPlaster
+    second: {fileID: 2100000, guid: f04d5fe7dba2df940bb7cbbf160b97b2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_WallSecurity
+    second: {fileID: 2100000, guid: 079f6944bb1a61b44bee3793c9519995, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_WallSecurityBox
+    second: {fileID: 2100000, guid: 9451b69e29e505b40bfdeb0130f5e511, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_WoodDark
+    second: {fileID: 2100000, guid: 15fe9c185c0db884f9c3ebf8fc64fcfc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Mus_Yarn
+    second: {fileID: 2100000, guid: 24083650fcb56014ab821228d0abf632, type: 2}
+  materials:
+    materialImportMode: 1
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 0
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 0
+    importLights: 0
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 0
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 0
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
