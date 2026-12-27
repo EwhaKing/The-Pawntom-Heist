@@ -35071,23 +35071,11 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 220
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 220
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
@@ -35105,14 +35093,6 @@ PrefabInstance:
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: -40
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -40
       objectReference: {fileID: 0}
     - target: {fileID: 7281049520298946696, guid: 258dedba7b0b9ec488cc8c1f997f027c, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -47394,6 +47374,7 @@ MonoBehaviour:
   enemyMarkerPrefab: {fileID: 0}
   enemyMarkerColor: {r: 1, g: 0.306, b: 0.337, a: 1}
   hideEnemiesUnderMask: 1
+  hidePlayersUnderMask: 1
   hideMarkerOutsideMap: 1
 --- !u!1 &1475543493
 GameObject:

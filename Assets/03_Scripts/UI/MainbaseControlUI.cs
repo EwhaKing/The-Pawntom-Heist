@@ -310,6 +310,12 @@ public class MainbaseControlUI : MonoBehaviour
         _mapView = TerminalMapView.Attach(mapCamera, mapRect, root != null ? root : gameObject, mapYaw, autoPlaceWallButtons,
             layerWall != null ? layerWall.transform : null);
 
+        // 미발견 구역 가림막: 씬의 MapHiddenSpace(닫힌 공간)마다 공간 모양대로 자동 생성.
+        TerminalHiddenSpaceLayer.Attach(layerPosition, mapCamera, mapRect);
+        TerminalHiddenSpaceLayer.Attach(layerSprinkler, mapCamera, mapRect);
+        TerminalHiddenSpaceLayer.Attach(layerLight, mapCamera, mapRect);
+        TerminalHiddenSpaceLayer.Attach(layerWall, mapCamera, mapRect);
+
         TerminalRoomDeviceLayer.Attach(layerSprinkler, TerminalRoomDeviceLayer.Kind.Sprinkler, mapCamera, mapRect);
         TerminalRoomDeviceLayer.Attach(layerLight, TerminalRoomDeviceLayer.Kind.Light, mapCamera, mapRect);
     }

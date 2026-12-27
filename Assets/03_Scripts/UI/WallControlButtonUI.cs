@@ -163,6 +163,7 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
         targetWall = wall;
         lastClickTime = 0f;
         _unlockPendingUntil = 0f;
+        _doorSidesReady = false; // 가림막 판정도 새 격벽 위치로 다시 한다
 
         if (subscribed && targetWall != null)
         {
@@ -194,6 +195,60 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
         roundedStyle = source.roundedStyle;
         lockIcon = source.lockIcon;
         lockIconSize = source.lockIconSize;
+    }
+
+    // ── 지도 가림막(MapHiddenSpace): 안 열린 곳의 격벽은 숨기고 조작을 막는다.
+    private CanvasGroup _mapHideGroup;
+    private bool _hiddenByMap;
+    private bool _doorSidesReady;
+    private bool _doorSidesValid;
+    private Vector3 _doorSideA;
+    private Vector3 _doorSideB;
+
+    /// <summary>격벽 양쪽이 모두 아직 안 열린(가려진) 공간인가.</summary>
+    public bool IsHiddenByMap
+    {
+        get
+        {
+            if (targetWall == null)
+            {
+                return false;
+            }
+
+            if (!_doorSidesReady)
+            {
+                _doorSidesReady = true;
+                _doorSidesValid = MapHiddenSpace.TryGetDoorSides(targetWall, out _doorSideA, out _doorSideB);
+            }
+
+            return _doorSidesValid && MapHiddenSpace.IsDoorHidden(_doorSideA, _doorSideB);
+        }
+    }
+
+    private void LateUpdate()
+    {
+        bool hidden = IsHiddenByMap;
+
+        if (_mapHideGroup != null && hidden == _hiddenByMap)
+        {
+            return;
+        }
+
+        _hiddenByMap = hidden;
+
+        if (_mapHideGroup == null)
+        {
+            _mapHideGroup = GetComponent<CanvasGroup>();
+
+            if (_mapHideGroup == null)
+            {
+                _mapHideGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+        }
+
+        _mapHideGroup.alpha = hidden ? 0f : 1f;
+        _mapHideGroup.interactable = !hidden;
+        _mapHideGroup.blocksRaycasts = !hidden;
     }
 
     private void OnEnable()
@@ -252,6 +307,12 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
                 Pawntom.Network.WallCommandRule.RejectMessage(
                     Pawntom.Network.WallCommand.RemoteClose, Pawntom.Network.RequestVerdict.Destroyed),
                 InteractPrompt.WarningColor);
+            return;
+        }
+
+        if (IsHiddenByMap)
+        {
+            Debug.Log("[WallControlButtonUI] 아직 열리지 않은 구역의 격벽입니다.");
             return;
         }
 
