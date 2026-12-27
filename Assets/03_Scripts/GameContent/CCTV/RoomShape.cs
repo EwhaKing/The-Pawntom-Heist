@@ -9,6 +9,7 @@ using UnityEngine;
 /// 동작: 장치 위치에서 시작해 바닥 높이 + <see cref="SliceHeight"/> 단면에서 벽에 막힐 때까지 칸을 채운다(flood fill).
 /// <list type="bullet">
 /// <item>벽 = 높이 <see cref="WallMinHeight"/> 이상이고 두께 <see cref="WallMaxThickness"/> 이하인 고정 콜라이더(Box/Mesh). 상자·가구·계단 덩어리는 벽이 아니라 방에 포함된다.</item>
+/// <item>기둥·벽기둥·책장·가벽처럼 벽만큼 높아도 방 안에 서 있는 것(길이 <see cref="FurnitureMaxLength"/> 이하, 너머에 다른 공간이 없음)은 방에 포함한다.</item>
 /// <item>문(<see cref="ControllableWall"/>)은 열려 있어도 항상 벽으로 친다 — 문이 열렸다고 복도까지 방이 되지 않게.</item>
 /// <item>플레이어·적·아이템처럼 NetworkObject 가 붙은 것(문 제외)과 트리거는 무시한다.</item>
 /// </list>
@@ -26,6 +27,9 @@ public sealed class RoomShape
     public const float DefaultSearchRadius = 20f;  // 범위 박스가 없을 때 장치 둘레로 찾는 반경(m)
     private const float WallMinHeight = 2.5f;      // 이보다 낮으면 벽이 아니다(상자·난간)
     private const float WallMaxThickness = 1.0f;   // 이보다 두꺼우면 벽이 아니다(계단 덩어리·기둥 블록)
+    private const float FurnitureMaxLength = 4.5f; // 이보다 짧으면 벽이 아니라 방 안에 선 물건(기둥·벽기둥·책장·가벽)일 수 있다
+    private const float PillarMaxLength = 1.5f;    // 이보다 짧으면 기둥이다. 뒤에 갇힌 작은 틈까지 방으로 친다
+    private const int PocketMaxCells = 8;          // 기둥 뒤에 갇힌 틈으로 보는 최대 칸 수
     private const float SliceHeight = 1.2f;        // 바닥에서 이 높이의 단면으로 벽을 본다
     private const float RoomHeight = 5.5f;         // 바닥 위 이 높이까지를 방 안으로 친다(천장에 단 장치 포함)
     private const int MaxCellsPerAxis = 400;
@@ -202,6 +206,10 @@ public sealed class RoomShape
         public float HalfB;
         public float MinY;
         public float MaxY;
+        public bool IsDoor;
+
+        public float Length => Mathf.Max(HalfA, HalfB) * 2f;
+        public bool MayBeFurniture => !IsDoor && Length <= FurnitureMaxLength;
     }
 
     private static readonly List<Blocker> BlockerBuffer = new List<Blocker>(256);
@@ -227,20 +235,26 @@ public sealed class RoomShape
         float sliceY = floorY + SliceHeight;
 
         bool[] blocked = new bool[nx * nz];
+        bool[] walls = new bool[nx * nz]; // blocked 가운데 가구일 리 없는 것(긴 벽·문)만
 
-        for (int b = 0; b < BlockerBuffer.Count; b++)
+        for (int b = BlockerBuffer.Count - 1; b >= 0; b--)
         {
             Blocker blocker = BlockerBuffer[b];
 
             if (sliceY < blocker.MinY || sliceY > blocker.MaxY)
             {
+                BlockerBuffer.RemoveAt(b);
                 continue;
             }
 
             Rasterize(blocker, blocked, originX, originZ, nx, nz);
-        }
 
-        BlockerBuffer.Clear();
+            if (!blocker.MayBeFurniture)
+            {
+                Rasterize(blocker, walls, originX, originZ, nx, nz);
+                BlockerBuffer.RemoveAt(b);
+            }
+        }
 
         // 시작 칸이 벽 속이면 가까운 빈칸에서 시작한다.
         int si = Mathf.FloorToInt((start.x - originX) / CellSize);
@@ -248,6 +262,7 @@ public sealed class RoomShape
 
         if (!FindFreeCell(blocked, nx, nz, ref si, ref sj))
         {
+            BlockerBuffer.Clear();
             return null;
         }
 
@@ -285,6 +300,9 @@ public sealed class RoomShape
                 queue.Enqueue(next);
             }
         }
+
+        IncludeFurniture(inside, blocked, walls, originX, originZ, nx, nz);
+        BlockerBuffer.Clear();
 
         // 벽에 바짝 붙어 선 플레이어도 방 안이 되게, 맞닿은 벽 칸을 한 칸 포함한다(벽 너머로는 넘어가지 않는다).
         bool[] grown = (bool[])inside.Clone();
@@ -436,7 +454,8 @@ public sealed class RoomShape
             HalfA = lengthA * 0.5f,
             HalfB = lengthB * 0.5f,
             MinY = center.y - halfHeight,
-            MaxY = center.y + halfHeight
+            MaxY = center.y + halfHeight,
+            IsDoor = force
         });
     }
 
@@ -487,7 +506,205 @@ public sealed class RoomShape
     }
 
     // 칸 중심이 벽 상자(반 칸 부풀림) 안이면 막힌 칸. 반 칸 부풀려서 얇은 벽·대각선 벽도 빈틈없이 이어진다.
-    private static void Rasterize(Blocker blocker, bool[] blocked, float originX, float originZ, int nx, int nz)
+    // except 가 있으면 그 칸은 건드리지 않는다.
+    private static void Rasterize(Blocker blocker, bool[] cells, float originX, float originZ, int nx, int nz, bool[] except = null)
+    {
+        CellRange(blocker, originX, originZ, nx, nz, out int i0, out int i1, out int j0, out int j1);
+
+        for (int j = j0; j <= j1; j++)
+        {
+            for (int i = i0; i <= i1; i++)
+            {
+                if ((except == null || !except[j * nx + i]) && Covers(blocker, i, j, originX, originZ))
+                {
+                    cells[j * nx + i] = true;
+                }
+            }
+        }
+    }
+
+    // 방 안에 선 물건(기둥·벽기둥·책장·가벽)과 기둥 뒤에 갇힌 틈을 방에 넣는다. BlockerBuffer 에는 물건일 수 있는 것만 남아 있다.
+    private static void IncludeFurniture(bool[] inside, bool[] blocked, bool[] walls, float originX, float originZ, int nx, int nz)
+    {
+        bool[] pocket = new bool[nx * nz];
+        List<int> pockets = CollectPockets(inside, blocked, pocket, nx, nz);
+
+        // 짧은 벽 조각부터 가려낸다. 벽으로 밝혀진 칸은 거기 붙은 벽기둥의 판정에서도 벽이라, 바뀐 것이 없을 때까지 다시 본다.
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+
+            for (int b = BlockerBuffer.Count - 1; b >= 0; b--)
+            {
+                if (!DividesSpaces(BlockerBuffer[b], inside, blocked, walls, pocket, originX, originZ, nx, nz))
+                {
+                    continue;
+                }
+
+                Rasterize(BlockerBuffer[b], walls, originX, originZ, nx, nz);
+                BlockerBuffer.RemoveAt(b);
+                changed = true;
+            }
+        }
+
+        // 남은 것은 방 안의 물건이다. 방에 닿은 것부터 이어서 넣는다.
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+
+            for (int b = BlockerBuffer.Count - 1; b >= 0; b--)
+            {
+                if (!TouchesRoom(BlockerBuffer[b], inside, walls, originX, originZ, nx, nz))
+                {
+                    continue;
+                }
+
+                Rasterize(BlockerBuffer[b], inside, originX, originZ, nx, nz, walls);
+                BlockerBuffer.RemoveAt(b);
+                changed = true;
+            }
+
+            for (int p = pockets.Count - 1; p >= 0; p--)
+            {
+                if (HasNeighbor(inside, pockets[p] % nx, pockets[p] / nx, nx, nz))
+                {
+                    inside[pockets[p]] = true;
+                    pockets.RemoveAt(p);
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    // 너머에 이 방이 아닌 빈칸이 있으면 두 공간을 가르는 벽 조각이다.
+    private static bool DividesSpaces(Blocker blocker, bool[] inside, bool[] blocked, bool[] walls, bool[] pocket,
+        float originX, float originZ, int nx, int nz)
+    {
+        bool isPillar = blocker.Length <= PillarMaxLength;
+        CellRange(blocker, originX, originZ, nx, nz, out int i0, out int i1, out int j0, out int j1);
+
+        for (int j = j0; j <= j1; j++)
+        {
+            for (int i = i0; i <= i1; i++)
+            {
+                if (walls[j * nx + i] || !Covers(blocker, i, j, originX, originZ))
+                {
+                    continue;
+                }
+
+                for (int d = 0; d < 4; d++)
+                {
+                    int ni = i + (d == 0 ? 1 : d == 1 ? -1 : 0);
+                    int nj = j + (d == 2 ? 1 : d == 3 ? -1 : 0);
+
+                    if (ni < 0 || nj < 0 || ni >= nx || nj >= nz)
+                    {
+                        if (!isPillar)
+                        {
+                            return true; // 너머를 볼 수 없으면 벽으로 둔다
+                        }
+
+                        continue;
+                    }
+
+                    int next = nj * nx + ni;
+
+                    if (!inside[next] && !blocked[next] && !(isPillar && pocket[next]))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TouchesRoom(Blocker blocker, bool[] inside, bool[] walls, float originX, float originZ, int nx, int nz)
+    {
+        CellRange(blocker, originX, originZ, nx, nz, out int i0, out int i1, out int j0, out int j1);
+
+        for (int j = j0; j <= j1; j++)
+        {
+            for (int i = i0; i <= i1; i++)
+            {
+                if (!walls[j * nx + i] && Covers(blocker, i, j, originX, originZ) && HasNeighbor(inside, i, j, nx, nz))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasNeighbor(bool[] cells, int i, int j, int nx, int nz)
+    {
+        return (i > 0 && cells[j * nx + i - 1]) || (i + 1 < nx && cells[j * nx + i + 1]) ||
+               (j > 0 && cells[(j - 1) * nx + i]) || (j + 1 < nz && cells[(j + 1) * nx + i]);
+    }
+
+    // 방에서 닿지 않는 빈칸 가운데 아주 작은 덩어리(방 모서리 기둥 뒤 등)를 모은다.
+    private static List<int> CollectPockets(bool[] inside, bool[] blocked, bool[] pocket, int nx, int nz)
+    {
+        List<int> pockets = new List<int>();
+        List<int> group = new List<int>();
+        bool[] seen = new bool[nx * nz];
+
+        for (int start = 0; start < seen.Length; start++)
+        {
+            if (seen[start] || inside[start] || blocked[start])
+            {
+                continue;
+            }
+
+            group.Clear();
+            group.Add(start);
+            seen[start] = true;
+            bool enclosed = true;
+
+            for (int g = 0; g < group.Count; g++)
+            {
+                int i = group[g] % nx;
+                int j = group[g] / nx;
+
+                for (int d = 0; d < 4; d++)
+                {
+                    int ni = i + (d == 0 ? 1 : d == 1 ? -1 : 0);
+                    int nj = j + (d == 2 ? 1 : d == 3 ? -1 : 0);
+
+                    if (ni < 0 || nj < 0 || ni >= nx || nj >= nz)
+                    {
+                        enclosed = false; // 계산 범위 밖으로 이어진다
+                        continue;
+                    }
+
+                    int next = nj * nx + ni;
+
+                    if (!seen[next] && !inside[next] && !blocked[next])
+                    {
+                        seen[next] = true;
+                        group.Add(next);
+                    }
+                }
+            }
+
+            if (enclosed && group.Count <= PocketMaxCells)
+            {
+                pockets.AddRange(group);
+            }
+        }
+
+        for (int p = 0; p < pockets.Count; p++)
+        {
+            pocket[pockets[p]] = true;
+        }
+
+        return pockets;
+    }
+
+    // 벽 상자가 닿을 수 있는 칸 범위.
+    private static void CellRange(Blocker blocker, float originX, float originZ, int nx, int nz, out int i0, out int i1, out int j0, out int j1)
     {
         float padA = blocker.HalfA + CellSize * 0.5f;
         float padB = blocker.HalfB + CellSize * 0.5f;
@@ -495,23 +712,18 @@ public sealed class RoomShape
             Mathf.Abs(blocker.AxisA.x) * padA + Mathf.Abs(blocker.AxisB.x) * padB,
             Mathf.Abs(blocker.AxisA.y) * padA + Mathf.Abs(blocker.AxisB.y) * padB);
 
-        int i0 = Mathf.Max(0, Mathf.FloorToInt((blocker.Center.x - extent.x - originX) / CellSize));
-        int i1 = Mathf.Min(nx - 1, Mathf.FloorToInt((blocker.Center.x + extent.x - originX) / CellSize));
-        int j0 = Mathf.Max(0, Mathf.FloorToInt((blocker.Center.y - extent.y - originZ) / CellSize));
-        int j1 = Mathf.Min(nz - 1, Mathf.FloorToInt((blocker.Center.y + extent.y - originZ) / CellSize));
+        i0 = Mathf.Max(0, Mathf.FloorToInt((blocker.Center.x - extent.x - originX) / CellSize));
+        i1 = Mathf.Min(nx - 1, Mathf.FloorToInt((blocker.Center.x + extent.x - originX) / CellSize));
+        j0 = Mathf.Max(0, Mathf.FloorToInt((blocker.Center.y - extent.y - originZ) / CellSize));
+        j1 = Mathf.Min(nz - 1, Mathf.FloorToInt((blocker.Center.y + extent.y - originZ) / CellSize));
+    }
 
-        for (int j = j0; j <= j1; j++)
-        {
-            for (int i = i0; i <= i1; i++)
-            {
-                Vector2 p = new Vector2(originX + (i + 0.5f) * CellSize, originZ + (j + 0.5f) * CellSize) - blocker.Center;
+    private static bool Covers(Blocker blocker, int i, int j, float originX, float originZ)
+    {
+        Vector2 p = new Vector2(originX + (i + 0.5f) * CellSize, originZ + (j + 0.5f) * CellSize) - blocker.Center;
 
-                if (Mathf.Abs(Vector2.Dot(p, blocker.AxisA)) <= padA && Mathf.Abs(Vector2.Dot(p, blocker.AxisB)) <= padB)
-                {
-                    blocked[j * nx + i] = true;
-                }
-            }
-        }
+        return Mathf.Abs(Vector2.Dot(p, blocker.AxisA)) <= blocker.HalfA + CellSize * 0.5f &&
+               Mathf.Abs(Vector2.Dot(p, blocker.AxisB)) <= blocker.HalfB + CellSize * 0.5f;
     }
 
     private static bool FindFreeCell(bool[] blocked, int nx, int nz, ref int si, ref int sj)
