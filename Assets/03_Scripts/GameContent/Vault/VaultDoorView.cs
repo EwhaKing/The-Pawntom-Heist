@@ -18,7 +18,7 @@ using UnityEngine.AI;
 [AddComponentMenu("Pawntom/Vault/Vault Door View")]
 public sealed class VaultDoorView : MonoBehaviour
 {
-    private const float StepBackSpeed = 2.4f;   // m/s. 손잡이가 도는 동안 문 반경 밖으로 나갈 수 있는 빠르기
+    private const float StepBackSpeed = 2.4f;   // m/s. 문이 다가오기 전에 문 반경 밖으로 나갈 수 있는 빠르기
     private const float StepBackRampSeconds = 0.25f;
 
     // 열리고 있는 문. 평소에는 비어 있어 매 틱 물어봐도 비용이 없다.
@@ -77,13 +77,12 @@ public sealed class VaultDoorView : MonoBehaviour
         {
             VaultDoorView view = Swinging[i];
 
-            if (!SwingDoorRule.TryStepBack(view.Shape(), LevelLayoutData.ToStage(body), bodyRadius,
-                    out StageVector way, out float distance))
+            if (!SwingDoorRule.TryStepBack(view.Shape(), LevelLayoutData.ToStage(body), bodyRadius, out float distance))
             {
                 continue;
             }
 
-            Vector3 back = LevelLayoutData.ToUnity(way);
+            Vector3 back = view._front;
             float speed = StepBackSpeed * Mathf.SmoothStep(0f, 1f, view._elapsed / StepBackRampSeconds)
                 + Mathf.Max(0f, -Vector3.Dot(velocity, back));
             step = back * Mathf.Min(distance, speed * deltaSeconds);
