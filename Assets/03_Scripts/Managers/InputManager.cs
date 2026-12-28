@@ -101,6 +101,12 @@ public class InputManager : PawntomSingleton<InputManager>
     /// </summary>
     public event Action CheatCodeEntered;
 
+    /// <summary>
+    /// 금고 열쇠를 받는 치트 키(K)를 눌렀다. 치트가 켜져 있는지는 듣는 쪽(PlayerData)이 가린다.
+    /// <see cref="CheatCodeEntered"/> 와 같은 조건에서만 온다(대사·메뉴·해킹 중 제외).
+    /// </summary>
+    public event Action VaultKeyCheatPressed;
+
     private readonly Pawntom.Player.Core.CheatCodeSequence _cheatCode = new Pawntom.Player.Core.CheatCodeSequence();
 
     /// <summary>다음 네트워크 입력에 "버리기"를 한 번 싣는다.</summary>
@@ -162,14 +168,25 @@ public class InputManager : PawntomSingleton<InputManager>
             return;
         }
 
-        _pendingLook += _inputActions.Player.Look.ReadValue<Vector2>();
-
         Keyboard keyboard = Keyboard.current;
 
         if (keyboard != null)
         {
             DetectCheatCode(keyboard);
+        }
 
+        // 사망 중에는 GetNetworkInput 이 빈 입력만 보내고 모은 값을 비우지 않는다. 여기서 쌓아 두면 되살아난 첫 틱에
+        // 그동안의 마우스 이동이 한꺼번에 나가 시점이 휙 돈다.
+        if (PlayerData.IsLocalPlayerDead)
+        {
+            ClearPending();
+            return;
+        }
+
+        _pendingLook += _inputActions.Player.Look.ReadValue<Vector2>();
+
+        if (keyboard != null)
+        {
             if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) _pendingSlot = 0;
             else if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) _pendingSlot = 1;
             else if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) _pendingSlot = 2;
@@ -231,9 +248,16 @@ public class InputManager : PawntomSingleton<InputManager>
                 continue;
             }
 
-            if (_cheatCode.Feed(ToCheatLetter(key.keyCode), now))
+            char letter = ToCheatLetter(key.keyCode);
+
+            if (_cheatCode.Feed(letter, now))
             {
                 CheatCodeEntered?.Invoke();
+            }
+
+            if (letter == Pawntom.Player.Core.CheatModifiers.VaultKeyLetter)
+            {
+                VaultKeyCheatPressed?.Invoke();
             }
         }
     }

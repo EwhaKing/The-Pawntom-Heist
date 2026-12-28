@@ -4,85 +4,62 @@ using UnityEngine;
 namespace Pawntom.TutorialBridge
 {
     /// <summary>
-    /// 튜토리얼 효과음 재생. 프로젝트에 무전·타자음 에셋이 없어 <see cref="TutorialSfxSynth"/>로 만든 클립을 기본으로 쓰고,
-    /// 인스펙터에 클립을 넣으면 그것으로 대체한다(디렉터를 씬에 직접 배치했을 때).
-    /// 모든 소리는 2D(공간감 없음)다 — 무전은 귀에 직접 들리는 소리이기 때문이다.
+    /// 튜토리얼의 무전·자막·심장 소리. 어떤 소리를 언제 낼지만 정하고, 재생은 <see cref="GameSfx"/> 가 한다.
+    /// 소리는 모두 실제 녹음이다(<see cref="SfxBank"/>). 무전은 귀에 직접 들리는 소리라 위치가 없다.
     /// </summary>
     public sealed class TutorialAudio : MonoBehaviour
     {
-        private const int VariantCount = 3;
+        private const float CommandPitch = 0.82f;    // 지휘부: 낮고 묵직한 타자
+        private const float CatPitch = 1.2f;         // 깜냥이: 가볍고 높은 타자
+        private const float ShortCrackleSeconds = 0.12f;
+        private const float LongCrackleSeconds = 0.45f;
+        private const float StaticIdleSeconds = 1.5f;
 
-        [Header("대체 클립 (비우면 코드로 합성)")]
-        [SerializeField] private AudioClip commandBlipOverride;
-        [SerializeField] private AudioClip catBlipOverride;
-        [SerializeField] private AudioClip staticOverride;
-        [SerializeField] private AudioClip squelchOverride;
-        [SerializeField] private AudioClip heartbeatOverride;
+        [Header("크기")]
+        [SerializeField, Range(0f, 1f)] private float blipLevel = 1f;
+        [SerializeField, Range(0f, 1f)] private float radioLevel = 1f;
+        [SerializeField, Range(0f, 1f)] private float heartbeatLevel = 1f;
+        [Tooltip("무전이 튀는 순간, 잔잔한 배경 잡음보다 몇 배 크게 들리는가")]
+        [SerializeField, Range(1f, 5f)] private float crackleBoost = 3.2f;
 
-        [Header("볼륨")]
-        [SerializeField, Range(0f, 1f)] private float blipVolume = 0.55f;
-        [SerializeField, Range(0f, 1f)] private float staticVolume = 0.5f;
-        [SerializeField, Range(0f, 1f)] private float ambientStaticVolume = 0.12f;
-        [SerializeField, Range(0f, 1f)] private float heartbeatVolume = 0.8f;
-
-        [Header("출력음 간격")]
-        [Tooltip("글자가 빠르게 찍혀도 출력음은 이 간격보다 촘촘히 울리지 않는다.")]
-        [SerializeField, Min(0f)] private float minBlipInterval = 0.045f;
-
-        private AudioSource _blipSource;
-        private AudioSource _sfxSource;
-        private AudioSource _ambientSource;
-
-        private readonly AudioClip[] _commandBlips = new AudioClip[VariantCount];
-        private readonly AudioClip[] _catBlips = new AudioClip[VariantCount];
-        private AudioClip _staticLong;
-        private AudioClip _staticShort;
-        private AudioClip _staticLoop;
-        private AudioClip _squelch;
-        private AudioClip _heartbeat;
+        [Tooltip("글자가 빠르게 찍혀도 타자 소리는 이 간격보다 촘촘히 나지 않는다(초)")]
+        [SerializeField, Min(0f)] private float minBlipInterval = 0.055f;
 
         private float _nextBlipTime;
-        private int _blipCursor;
-        private float _ambientTarget;
-
-        // 배경 잡음의 페이드 값(옵션 음량을 곱하기 전). 소스 volume 에는 BGM 배율을 곱해 넣는다.
+        private SfxLoop _static;
         private float _ambientLevel;
+        private float _crackleUntil;
+        private float _staticIdleAt;
 
-        private void Awake()
+        private void OnDisable()
         {
-            _blipSource = CreateSource("Blip");
-            _sfxSource = CreateSource("Sfx");
-            _ambientSource = CreateSource("Ambient");
-            _ambientSource.loop = true;
-            _ambientSource.volume = 0f;
-
-            BuildClips();
+            _static.Stop(0.2f);
+            _static = default;
         }
 
         private void Update()
         {
-            if (_ambientSource.clip == null)
+            if (!_static.IsPlaying)
             {
                 return;
             }
 
-            _ambientLevel = Mathf.MoveTowards(_ambientLevel, _ambientTarget, Time.unscaledDeltaTime * 0.5f);
-            _ambientSource.volume = _ambientLevel * GameAudioVolume.Bgm;
+            float now = Time.unscaledTime;
+            bool crackling = now < _crackleUntil;
+            _static.SetLevel(crackling ? crackleBoost * radioLevel : _ambientLevel * radioLevel);
 
-            if (_ambientLevel <= 0f && _ambientTarget <= 0f && _ambientSource.isPlaying)
+            if (crackling || _ambientLevel > 0f)
             {
-                _ambientSource.Stop();
+                _staticIdleAt = now + StaticIdleSeconds;
+            }
+            else if (now >= _staticIdleAt)
+            {
+                _static.Stop(0.1f);
+                _static = default;
             }
         }
 
-        private void OnDestroy()
-        {
-            DestroyGenerated(_commandBlips);
-            DestroyGenerated(_catBlips);
-            DestroyGenerated(_staticLong, _staticShort, _staticLoop, _squelch, _heartbeat);
-        }
-
-        /// <summary>글자 하나 출력음. 화자별 음색, 매번 음정을 조금씩 흔든다.</summary>
+        /// <summary>글자 하나가 찍히는 소리. 말하는 이에 따라 높이가 다르다.</summary>
         public void PlayBlip(TutorialSpeaker speaker)
         {
             float now = Time.unscaledTime;
@@ -93,124 +70,69 @@ namespace Pawntom.TutorialBridge
             }
 
             _nextBlipTime = now + minBlipInterval;
-            _blipCursor = (_blipCursor + 1) % VariantCount;
-
-            AudioClip clip = speaker == TutorialSpeaker.Command ? _commandBlips[_blipCursor] : _catBlips[_blipCursor];
-
-            if (clip == null)
-            {
-                return;
-            }
-
-            _blipSource.pitch = Random.Range(0.94f, 1.07f);
-            _blipSource.PlayOneShot(clip, blipVolume * GameAudioVolume.Sfx);
+            GameSfx.Play(SfxId.UiType, blipLevel, speaker == TutorialSpeaker.Command ? CommandPitch : CatPitch);
         }
 
-        /// <summary>무전 잡음 한 덩어리. long=대사 개시("칙..."), short=글리치 순간.</summary>
-        public void PlayStatic(bool longBurst)
+        /// <summary>무전기가 열린다(버튼, 이어서 수신음).</summary>
+        public void PlayRadioOpen()
         {
-            AudioClip clip = longBurst ? _staticLong : _staticShort;
-
-            if (clip != null)
-            {
-                _sfxSource.PlayOneShot(clip, staticVolume * (longBurst ? 1f : 0.6f) * GameAudioVolume.Sfx);
-            }
+            GameSfx.Play(SfxId.RadioIn, radioLevel);
         }
 
-        public void PlaySquelch()
+        /// <summary>교신이 끝난다(잡음 꼬리, 버튼을 놓는 소리).</summary>
+        public void PlayRadioClose()
         {
-            if (_squelch != null)
-            {
-                _sfxSource.PlayOneShot(_squelch, staticVolume * GameAudioVolume.Sfx);
-            }
+            GameSfx.Play(SfxId.RadioOut, radioLevel);
+        }
+
+        /// <summary>무전이 잠깐 튄다. 흐르던 잡음이 그 순간만 커진다. longBurst = "칙..." 하고 시작하는 교신.</summary>
+        public void PlayCrackle(bool longBurst = false)
+        {
+            _crackleUntil = Time.unscaledTime + (longBurst ? LongCrackleSeconds : ShortCrackleSeconds);
+            StartStatic(0.02f);
+        }
+
+        /// <summary>안내 하나를 마쳤다.</summary>
+        public void PlayHintDone()
+        {
+            GameSfx.Play(SfxId.UiClick);
+        }
+
+        /// <summary>임무를 마쳤다.</summary>
+        public void PlayMissionDone()
+        {
+            GameSfx.Play(SfxId.UiSuccess);
+        }
+
+        /// <summary>정산표에 도장이 찍힌다.</summary>
+        public void PlayStamp()
+        {
+            GameSfx.Play(SfxId.UiClose, 1.4f, 0.8f);
         }
 
         public void PlayHeartbeat(float volumeScale)
         {
-            if (_heartbeat != null)
-            {
-                _sfxSource.PlayOneShot(_heartbeat, heartbeatVolume * volumeScale * GameAudioVolume.Sfx);
-            }
+            GameSfx.Play(SfxId.Heartbeat, heartbeatLevel * volumeScale);
         }
 
-        /// <summary>잔잔한 무전 배경 잡음. 0이면 서서히 끈다.</summary>
+        /// <summary>잔잔한 무전 배경 잡음. 0이면 끈다.</summary>
         public void SetAmbientStatic(float level)
         {
-            _ambientTarget = Mathf.Clamp01(level) * ambientStaticVolume;
+            _ambientLevel = Mathf.Clamp01(level);
 
-            if (_ambientTarget > 0f && !_ambientSource.isPlaying && _ambientSource.clip != null)
+            if (_ambientLevel > 0f)
             {
-                _ambientSource.Play();
+                StartStatic(1.2f);
             }
         }
 
-        private AudioSource CreateSource(string sourceName)
+        private void StartStatic(float fadeSeconds)
         {
-            GameObject go = new GameObject(sourceName);
-            go.transform.SetParent(transform, false);
-
-            AudioSource source = go.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            source.spatialBlend = 0f;
-            source.ignoreListenerPause = true;
-            return source;
-        }
-
-        private void BuildClips()
-        {
-            int rate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 44100;
-
-            // 지휘부: 낮고 거친 사각파 + 잡음(무전 수신). 깜냥이: 높고 부드러운 톤.
-            float[] commandFreqs = { 470f, 520f, 575f };
-            float[] catFreqs = { 700f, 760f, 830f };
-
-            for (int i = 0; i < VariantCount; i++)
+            if (!_static.IsPlaying)
             {
-                _commandBlips[i] = commandBlipOverride != null
-                    ? commandBlipOverride
-                    : MakeClip("TutorialBlip_Command_" + i, TutorialSfxSynth.Blip(rate, commandFreqs[i], 0.045d, 0.65d, 0.18d, 11 + i), rate);
-
-                _catBlips[i] = catBlipOverride != null
-                    ? catBlipOverride
-                    : MakeClip("TutorialBlip_Cat_" + i, TutorialSfxSynth.Blip(rate, catFreqs[i], 0.038d, 0.25d, 0.02d, 31 + i), rate);
+                _static = GameSfx.Loop(SfxId.RadioStaticLoop, Vector3.zero, 0f, fadeSeconds);
+                _staticIdleAt = Time.unscaledTime + StaticIdleSeconds;
             }
-
-            _staticLong = staticOverride != null ? staticOverride : MakeClip("TutorialStatic_Long", TutorialSfxSynth.Static(rate, 0.42d, 7, 55d), rate);
-            _staticShort = staticOverride != null ? staticOverride : MakeClip("TutorialStatic_Short", TutorialSfxSynth.Static(rate, 0.09d, 8, 120d), rate);
-            _staticLoop = MakeClip("TutorialStatic_Loop", TutorialSfxSynth.Static(rate, 2.0d, 9, 18d), rate);
-            _squelch = squelchOverride != null ? squelchOverride : MakeClip("TutorialSquelch", TutorialSfxSynth.Squelch(rate, 5), rate);
-            _heartbeat = heartbeatOverride != null ? heartbeatOverride : MakeClip("TutorialHeartbeat", TutorialSfxSynth.Heartbeat(rate), rate);
-
-            _ambientSource.clip = _staticLoop;
-        }
-
-        private static AudioClip MakeClip(string clipName, float[] samples, int rate)
-        {
-            AudioClip clip = AudioClip.Create(clipName, samples.Length, 1, rate, false);
-            clip.SetData(samples, 0);
-            clip.hideFlags = HideFlags.DontSave;
-            return clip;
-        }
-
-        private void DestroyGenerated(params AudioClip[] clips)
-        {
-            for (int i = 0; i < clips.Length; i++)
-            {
-                AudioClip clip = clips[i];
-
-                if (clip == null || IsOverride(clip))
-                {
-                    continue;
-                }
-
-                Destroy(clip);
-            }
-        }
-
-        private bool IsOverride(AudioClip clip)
-        {
-            return clip == commandBlipOverride || clip == catBlipOverride || clip == staticOverride ||
-                   clip == squelchOverride || clip == heartbeatOverride;
         }
     }
 }

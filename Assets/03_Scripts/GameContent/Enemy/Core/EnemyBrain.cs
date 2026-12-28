@@ -22,7 +22,7 @@ namespace Pawntom.Enemy.Core
         private readonly IReadOnlyList<IEnemyPerceptionSource> _sources;
         private readonly IEnemyAlertChannel _alert;
 
-        // 시야 밖에서도 대상을 쫓기 위한 좌표 통로(요구 3). null 이면 추격 중 추가 이동 명령을 내지 않는다.
+        // 시야를 놓친 직후의 짧은 유예 동안만 읽는 대상 좌표 통로. null 이면 마지막으로 본 좌표만 쓴다.
         private readonly IEnemyTargetTracker _tracker;
 
         // 순찰 경로 순회. 생성자에서 한 번만 만든다 — Tick 안에서 만들면 GC 할당이 생긴다.
@@ -71,6 +71,72 @@ namespace Pawntom.Enemy.Core
         // 출입 금지 구역(본부). null 이면 제한 없음.
         private IEnemySafeZone _safeZone;
 
+        // 난수. 주입하지 않으면 편차가 0 이라 결과가 늘 같다.
+        private IEnemyRandom _random = NeutralEnemyRandom.Instance;
+
+        // 순찰·조사 이동이 막혔는지, 멈춘 자리에서 어디를 볼지. 생성자에서 한 번만 만든다.
+        private readonly EnemyStallDetector _stall = new EnemyStallDetector();
+        private readonly EnemyLookAround _look = new EnemyLookAround();
+
+        // 이번 웨이포인트의 대기 시간 편차(초).
+        private float _patrolWaitOffset;
+
+        // 막혔는데 다음 지점도 고르지 못해 선 상태. 이동 담당은 "도착"이라고 하지 않으므로 따로 기억한다.
+        private bool _searchHolding;
+
+        // 갈 수 없어 포기한 흔적. 같은 흔적이 계속 보고되는 동안 다시 끌려가지 않는다.
+        // 조사 포기 시간(기본 20초)보다 길어야 한다 — 짧으면 순찰로 돌아가기 전에 같은 흔적이 무감지 타이머를 다시 되돌린다.
+        private const float AbandonedTraceIgnoreSeconds = 30f;
+        private const float SamePointDistance = 0.1f;
+        private float _abandonedTraceTimer;
+        private Vector3 _abandonedTrace;
+
+        // 추격 -------------------------------------------------------------
+        // 대상에 대해 마지막으로 직접 확인한 좌표와 그때의 이동 방향. 추정 지점은 여기에 섞지 않는다.
+        private Vector3 _lastKnown;
+        private readonly EnemyTargetMotion _motion = new EnemyTargetMotion();
+
+        // 유예가 끝나 추정 지점으로 달리는 중인가.
+        private bool _predicting;
+
+        // 지금 목적지에 곱게 서야 하는가(추정 지점·닿을 수 없는 대상 앞). 대상을 직접 쫓을 때는 끈다.
+        private bool _chaseBraking;
+
+        // 도달 판정은 경로 계산이라 비싸다. 이 간격으로만 다시 묻고 사이에는 직전 답을 쓴다.
+        private const float ReachCheckIntervalSeconds = 0.25f;
+        private float _reachTimer;
+        private bool _reachable = true;
+        private Vector3 _nearestReachable;
+
+        // "닿을 수 없음"은 연속으로 이만큼 확인돼야 믿는다. 경계선에 선 대상 때문에 추격과 지켜보기가 번갈아 나오지 않게.
+        private const int UnreachableConfirmCount = 2;
+        private int _unreachableStreak;
+
+        // 추격에 막 들어가 아직 한 번도 묻지 않았는가. 첫 답은 그대로 믿는다.
+        private bool _reachUnknown = true;
+
+        // 닿을 수 없는 대상을 가장 가까운 지점에서 지켜보는 중인가.
+        private const float BlockedRepositionDistance = 1f;
+        private bool _blocked;
+        private Vector3 _blockedPoint;
+        private float _blockedTimer;
+        private float _watchTimer;
+
+        // 지켜보다 포기한 뒤에는, 대상이 여전히 닿을 수 없는 곳에 보이는 동안 다시 반응하지 않는다.
+        // 이것이 없으면 수색에 들어가자마자 같은 시야로 추격이 다시 시작돼 끝없이 되풀이된다.
+        private const float UnreachableForgetSeconds = 10f;
+        private bool _ignoreUnreachableSight;
+        private float _unreachableForgetTimer;
+
+        /// <summary>
+        /// 난수를 주입한다(대기 시간 편차·두리번거림). null 이면 편차 없는 기본값으로 되돌린다.
+        /// 생성자를 늘리지 않으려고 설정자로 둔다.
+        /// </summary>
+        public void SetRandom(IEnemyRandom random)
+        {
+            _random = random ?? NeutralEnemyRandom.Instance;
+        }
+
         /// <param name="settings">수치 설정. null 이면 예외.</param>
         /// <param name="motor">이동 담당. null 이면 예외.</param>
         /// <param name="sources">감지 소스 목록. null 이면 감지가 없는 것으로 다룬다.</param>
@@ -88,7 +154,7 @@ namespace Pawntom.Enemy.Core
         /// <param name="motor">이동 담당. null 이면 예외.</param>
         /// <param name="sources">감지 소스 목록. null 이면 감지가 없는 것으로 다룬다.</param>
         /// <param name="alert">하울링 통로. null 이면 송수신이 없는 것으로 다룬다.</param>
-        /// <param name="tracker">시야 밖 추격용 좌표 제공자. null 이면 추격 중 추가 이동 명령을 내지 않는다.</param>
+        /// <param name="tracker">시야를 놓친 직후의 유예 동안 쓰는 좌표 제공자. null 이면 마지막으로 본 좌표만 쓴다.</param>
         /// <param name="wander">조사 배회 지점 제공자. null 이면 배회하지 않고 제자리에 선다.</param>
         public EnemyBrain(
             EnemySettings settings,
@@ -105,7 +171,7 @@ namespace Pawntom.Enemy.Core
         /// <param name="motor">이동 담당. null 이면 예외.</param>
         /// <param name="sources">감지 소스 목록. null 이면 감지가 없는 것으로 다룬다.</param>
         /// <param name="alert">하울링 통로. null 이면 송수신이 없는 것으로 다룬다.</param>
-        /// <param name="tracker">시야 밖 추격용 좌표 제공자. null 이면 추격 중 추가 이동 명령을 내지 않는다.</param>
+        /// <param name="tracker">시야를 놓친 직후의 유예 동안 쓰는 좌표 제공자. null 이면 마지막으로 본 좌표만 쓴다.</param>
         /// <param name="wander">조사 배회 지점 제공자. null 이면 배회하지 않고 제자리에 선다.</param>
         /// <param name="engagement">
         /// 감지 시 전이 규칙. null 이면 <see cref="HowlingEngagementPolicy"/>(K-9 기본)를 쓴다.
@@ -247,6 +313,8 @@ namespace Pawntom.Enemy.Core
             _hasPendingSummon = false;
             _alertTimer = 0f;
             _noDetectionTimer = 0f;
+            _abandonedTraceTimer = 0f;
+            _ignoreUnreachableSight = false;
             _motor.Stop();
             _patrol.Restart();
             EnterPatrol();
@@ -288,6 +356,11 @@ namespace Pawntom.Enemy.Core
             if (_traceNoticeCooldown > 0f)
             {
                 _traceNoticeCooldown -= deltaTime;
+            }
+
+            if (_abandonedTraceTimer > 0f)
+            {
+                _abandonedTraceTimer -= deltaTime;
             }
 
             Perceive(deltaTime);
@@ -354,7 +427,132 @@ namespace Pawntom.Enemy.Core
                 _lastContactPoint = _snapshot.ContactPosition;
             }
 
+            DropUnreachableSight(deltaTime);
+
             _sight.Tick(deltaTime, _snapshot.HasSight, _snapshot.SightPosition);
+
+            _motion.Tick(deltaTime);
+            if (_snapshot.HasSight)
+            {
+                _motion.Observe(_snapshot.SightPosition);
+            }
+        }
+
+        /// <summary>
+        /// 이미 지켜보다 포기한, 닿을 수 없는 대상의 시야를 없는 것으로 다룬다. 접촉은 거르지 않는다.
+        /// 대상이 닿을 수 있는 곳으로 나오면 바로 다시 반응한다.
+        /// </summary>
+        private void DropUnreachableSight(float deltaTime)
+        {
+            if (!_ignoreUnreachableSight || (_state != EnemyState.Patrol && _state != EnemyState.Investigate))
+            {
+                return;
+            }
+
+            if (!_snapshot.HasSight)
+            {
+                _unreachableForgetTimer += deltaTime;
+                if (_unreachableForgetTimer >= UnreachableForgetSeconds)
+                {
+                    _ignoreUnreachableSight = false;
+                }
+
+                return;
+            }
+
+            if (IsReachable(_snapshot.SightPosition, deltaTime))
+            {
+                _ignoreUnreachableSight = false;
+                return;
+            }
+
+            _unreachableForgetTimer = 0f;
+            _snapshot.HasSight = false;
+        }
+
+        /// <summary>
+        /// 대상에게 걸어서 닿을 수 있는가. 실제 판정은 간격을 두고 이동 담당에게 묻는다.
+        /// 있음 → 없음은 연속 <see cref="UnreachableConfirmCount"/> 번 확인됐을 때만, 없음 → 있음은 바로 바뀐다.
+        /// </summary>
+        private bool IsReachable(Vector3 position, float deltaTime)
+        {
+            _reachTimer -= deltaTime;
+
+            if (_reachTimer <= 0f)
+            {
+                _reachTimer = ReachCheckIntervalSeconds;
+                bool reached = _motor.CanReach(position, out _nearestReachable);
+                _unreachableStreak = reached ? 0 : _unreachableStreak + 1;
+
+                if (reached)
+                {
+                    _reachable = true;
+                }
+                else if (_reachUnknown || _unreachableStreak >= UnreachableConfirmCount)
+                {
+                    _reachable = false;
+                }
+
+                _reachUnknown = false;
+            }
+
+            return _reachable;
+        }
+
+        /// <summary>따라갈 흔적이 있는가. 무시 중이거나 갈 수 없어 포기한 흔적은 없는 것으로 본다.</summary>
+        private bool HasUsableTrace()
+        {
+            if (!_snapshot.HasTrace || _ignoreTraces)
+            {
+                return false;
+            }
+
+            return _abandonedTraceTimer <= 0f || !IsSamePoint(_snapshot.TracePosition, _abandonedTrace);
+        }
+
+        private static bool IsSamePoint(Vector3 a, Vector3 b)
+        {
+            return HorizontalSqrDistance(a, b) <= SamePointDistance * SamePointDistance;
+        }
+
+        private static float HorizontalSqrDistance(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return dx * dx + dz * dz;
+        }
+
+        // 이동 공통 --------------------------------------------------------
+
+        /// <summary>새 지점으로 떠난다. 막힘 판정과 두리번거림을 처음부터 다시 센다.</summary>
+        private void DepartTo(Vector3 destination, float speed)
+        {
+            _stall.Restart(_motor.Position);
+            _look.Reset();
+            _searchHolding = false;
+            SetTarget(destination);
+            _motor.MoveTo(destination, speed);
+        }
+
+        private bool IsStalled(float deltaTime)
+        {
+            return _stall.Advance(
+                deltaTime, _motor.Position, _settings.Movement.StuckSeconds, _settings.Movement.StuckDistance);
+        }
+
+        /// <summary>멈춰 선 자리에서 좌우를 살핀다. 몸이 돌므로 시야도 함께 돈다.</summary>
+        private void LookAround(float deltaTime, float glanceScale)
+        {
+            EnemyLookAroundSettings look = _settings.LookAround;
+            if (look.Angle <= 0f)
+            {
+                return;
+            }
+
+            Vector3 point = _look.Advance(
+                deltaTime, _motor.Position, _motor.Forward, look.Angle, look.GlanceSeconds * glanceScale, _random);
+
+            _motor.Face(point, look.TurnSpeedDegrees, deltaTime);
         }
 
         // 순찰 -----------------------------------------------------------
@@ -378,7 +576,7 @@ namespace Pawntom.Enemy.Core
             }
 
             // 전환 1: 간접 단서 → Investigate
-            if (_snapshot.HasTrace && !_ignoreTraces)
+            if (HasUsableTrace())
             {
                 NoteTraceNoticed();
                 return EnterInvestigate(_snapshot.TracePosition);
@@ -405,23 +603,46 @@ namespace Pawntom.Enemy.Core
         /// </summary>
         private void AdvancePatrol(float deltaTime)
         {
+            bool arrived = _motor.HasArrived;
+            float wait = Mathf.Max(0f, _settings.Patrol.WaitSeconds + _patrolWaitOffset);
+
             Vector3 destination;
-            EnemyPatrolAction action = _patrol.Advance(
-                deltaTime, _motor.HasArrived, _settings.Patrol.WaitSeconds, out destination);
+            EnemyPatrolAction action = _patrol.Advance(deltaTime, arrived, wait, out destination);
+
+            // 가는 중인데 나아가지 못하면 그 지점을 포기하고 다음 지점으로 간다.
+            if (action == EnemyPatrolAction.None && !arrived && !_patrol.IsIdle && IsStalled(deltaTime))
+            {
+                action = _patrol.SkipWaypoint(out destination);
+            }
 
             if (action == EnemyPatrolAction.MoveTo)
             {
-                SetTarget(destination);
-                _motor.MoveTo(destination, _settings.Movement.PatrolSpeed);
+                // 편차는 지점마다 한 번만 뽑는다. 매 틱 뽑으면 대기 시간이 흔들린다.
+                _patrolWaitOffset = (_random.Next01() * 2f - 1f) * _settings.Patrol.WaitJitterSeconds;
+                DepartTo(destination, _settings.Movement.PatrolSpeed);
                 return;
             }
 
             if (action == EnemyPatrolAction.Stop)
             {
-                _motor.Stop();
+                _motor.SlowToStop();
                 _hasTarget = false;
+                _look.Reset();
+                return;
+            }
+
+            if (_patrol.IsWaiting)
+            {
+                LookAround(deltaTime, 1f);
+            }
+            else if (_patrol.IsIdle)
+            {
+                // 계속 서 있는 개가 짧은 간격으로 고개를 돌리면 불안해 보인다. 한쪽을 더 오래 본다.
+                LookAround(deltaTime, IdleGlanceScale);
             }
         }
+
+        private const float IdleGlanceScale = 4f;
 
         // 조사 -----------------------------------------------------------
         private bool TickInvestigate(float deltaTime)
@@ -455,13 +676,24 @@ namespace Pawntom.Enemy.Core
             // 신규 흔적을 받으면 목표를 갱신하고 무감지 타이머를 되돌린다.
             // 같은 틱에 소집이 겹쳐도 감지가 이긴다 — 직접 본 것이 전해 들은 것보다 신뢰도가 높다.
             // 이때도 소집은 위에서 이미 소비했으므로 채널에 남지 않는다.
-            if (_snapshot.HasTrace && !_ignoreTraces)
+            bool stalled = false;
+            if (HasUsableTrace())
             {
                 Vector3 next = _snapshot.TracePosition;
-                NoteTraceNoticed();
-                _noDetectionTimer = 0f;
-                SetInvestigateTarget(next);
-                return false;
+                stalled = _hasTarget && IsSamePoint(next, _target) && IsStalled(deltaTime);
+
+                if (!stalled)
+                {
+                    NoteTraceNoticed();
+                    _noDetectionTimer = 0f;
+                    SetInvestigateTarget(next);
+                    return false;
+                }
+
+                // 흔적이 벽 너머처럼 갈 수 없는 곳에 있다. 포기하지 않으면 매 틱 같은 흔적이
+                // 무감지 타이머를 되돌려 영원히 그 앞에 서 있게 된다.
+                _abandonedTrace = next;
+                _abandonedTraceTimer = AbandonedTraceIgnoreSeconds;
             }
 
             // 소집 수신 — 목표를 새 좌표로 교체하고 무감지 타이머를 되돌린다. 상태는 유지된다.
@@ -481,8 +713,8 @@ namespace Pawntom.Enemy.Core
                 return EnterPatrol();
             }
 
-            // 단서가 없는 동안에는 기준점 주변을 조금씩 돌아다닌다(요구 4).
-            AdvanceWander(deltaTime);
+            // 단서가 없는 동안에는 마지막 위치 → 도망간 방향 → 주변 지점 순서로 확인한다.
+            AdvanceSearch(deltaTime, stalled);
             return false;
         }
 
@@ -492,8 +724,16 @@ namespace Pawntom.Enemy.Core
         private void SetInvestigateTarget(Vector3 destination)
         {
             _wanderCursor.SetAnchor(destination);
-            SetTarget(destination);
-            _motor.MoveTo(destination, InvestigateSpeedNow());
+
+            // 같은 흔적이 매 틱 다시 들어온다. 그때마다 막힘 시간을 되돌리면 막힌 것을 영영 알아채지 못한다.
+            if (_hasTarget && !_searchHolding && IsSamePoint(destination, _target))
+            {
+                SetTarget(destination);
+                _motor.MoveTo(destination, InvestigateSpeedNow());
+                return;
+            }
+
+            DepartTo(destination, InvestigateSpeedNow());
         }
 
         /// <summary>
@@ -513,29 +753,65 @@ namespace Pawntom.Enemy.Core
         }
 
         /// <summary>
-        /// 조사 기준점 주변을 무작위로 배회한다.
+        /// 조사 지점을 차례로 확인한다. 다음에 어디로 갈지는 <see cref="EnemyWanderCursor"/> 가 안다.
+        /// 도착한 지점에서는 다음 지점으로 떠날 때까지 좌우를 살핀다.
         /// <para>
         /// <b>무감지 타이머(<c>_noDetectionTimer</c>)를 절대 건드리지 않는다.</b>
         /// 건드리면 개가 조사 상태를 영원히 떠나지 못한다.
         /// </para>
         /// </summary>
-        private void AdvanceWander(float deltaTime)
+        /// <param name="stalled">이번 틱에 이미 막힌 것으로 판정됐는가(흔적을 따라가던 중).</param>
+        private void AdvanceSearch(float deltaTime, bool stalled)
         {
-            Vector3 point;
-            bool picked = _wanderCursor.TryAdvance(
-                deltaTime,
-                _motor.HasArrived,
-                _settings.Investigate.WanderIntervalSeconds,
-                InvestigateWanderRadiusNow(),
-                out point);
+            bool arrived = _searchHolding || _motor.HasArrived;
 
-            if (!picked)
+            if (!stalled && !arrived)
             {
+                stalled = IsStalled(deltaTime);
+            }
+
+            Vector3 point;
+            bool picked;
+
+            if (stalled)
+            {
+                // 연출이 조사 범위를 지정했으면 그 기준점을 지킨다 — 막힌 자리로 옮기면 지정한 곳을 벗어난다.
+                if (!_hasInvestigateOverride)
+                {
+                    _wanderCursor.ReanchorIfUnreached(_motor.Position);
+                }
+
+                picked = _wanderCursor.TrySkip(InvestigateWanderRadiusNow(), out point);
+            }
+            else
+            {
+                picked = _wanderCursor.TryAdvance(
+                    deltaTime,
+                    arrived,
+                    _settings.Investigate.WanderIntervalSeconds,
+                    InvestigateWanderRadiusNow(),
+                    out point);
+            }
+
+            if (picked)
+            {
+                DepartTo(point, InvestigateSpeedNow());
                 return;
             }
 
-            SetTarget(point);
-            _motor.MoveTo(point, InvestigateSpeedNow());
+            if (stalled)
+            {
+                // 갈 곳을 못 골랐다. 벽에 대고 계속 밀지 않고 서서 살피다가 다음 주기에 다시 고른다.
+                _searchHolding = true;
+                _look.Reset();
+                _motor.SlowToStop();
+                return;
+            }
+
+            if (arrived)
+            {
+                LookAround(deltaTime, 1f);
+            }
         }
 
         // 경계 -----------------------------------------------------------
@@ -608,34 +884,228 @@ namespace Pawntom.Enemy.Core
             {
                 // 시야가 유지되는 동안 매 틱 목표 좌표를 갱신한다.
                 _lostSightTimer = 0f;
-                SetTarget(_snapshot.SightPosition);
-                _motor.MoveTo(_snapshot.SightPosition, _settings.Movement.ChaseSpeed);
+                return Pursue(_snapshot.SightPosition, deltaTime);
+            }
+
+            // 문을 부수느라 서 있는 동안에는 보이지 않는 것이 당연하다. 놓친 시간을 세지 않고,
+            // 다 부순 뒤에는 방금 놓친 것처럼 다시 쫓는다(유예가 처음부터 다시 돈다).
+            if (_motor.IsBusyAtDoor)
+            {
+                _lostSightTimer = 0f;
+                _predicting = false;
                 return false;
             }
 
             _lostSightTimer += deltaTime;
 
             // 전환 8: 5초 이상 시야 소실 → Investigate.
-            // 이 검사는 반드시 추적 이동보다 먼저다 — 상태를 떠나는 틱에
-            // 쓸모없는 이동 명령이 나가면 마지막 목격 좌표가 덮여 버린다.
+            // 이 검사는 반드시 이동보다 먼저다 — 상태를 떠나는 틱에 쓸모없는 이동 명령이 나가지 않게 한다.
             if (_lostSightTimer >= _settings.Chase.LoseSightSeconds)
             {
-                return EnterInvestigate(LastKnownPoint);
+                return EnterSearch();
             }
 
-            // 요구 3: 시야가 없어도 소실 제한 시간까지는 대상의 현재 좌표를 계속 쫓는다.
-            // _lostSightTimer 는 되돌리지 않는다 — 되돌리면 5초가 영원히 오지 않는다.
-            if (_tracker != null)
+            // 보지 못해도 몸이 닿았으면 어디 있는지 안다. 추격의 근거는 여전히 시야뿐이므로 소실 타이머는 되돌리지 않는다.
+            if (_snapshot.HasContact)
             {
-                Vector3 tracked;
-                if (_tracker.TryTrack(LastKnownPoint, out tracked) && !IsInSafeZone(tracked))
-                {
-                    SetTarget(tracked);
-                    _motor.MoveTo(tracked, _settings.Movement.ChaseSpeed);
-                }
+                return Pursue(_snapshot.ContactPosition, deltaTime);
+            }
+
+            // 시야를 놓친 직후의 유예: 모퉁이를 돈 순간 바로 놓치지 않도록 실제 좌표를 조금 더 따라간다.
+            // 유예가 지나면 좌표 통로를 더 읽지 않는다 — 보지 못한 플레이어가 숨은 곳을 알아서는 안 된다.
+            // _lostSightTimer 는 되돌리지 않는다 — 되돌리면 5초가 영원히 오지 않는다.
+            bool inGrace = _lostSightTimer < _settings.Chase.TrackGraceSeconds;
+            Vector3 tracked;
+            if (inGrace && _tracker != null && _tracker.TryTrack(_lastKnown, out tracked) && !IsInSafeZone(tracked))
+            {
+                _motion.Observe(tracked);
+                return Pursue(tracked, deltaTime);
+            }
+
+            if (_blocked)
+            {
+                return TickBlocked(deltaTime);
+            }
+
+            if (inGrace)
+            {
+                return false;
+            }
+
+            if (!_predicting)
+            {
+                BeginPrediction();
+                return false;
+            }
+
+            // 추정 지점까지 왔는데 없다. 남은 시간 동안 그 자리에서 살핀다.
+            if (_motor.HasArrived)
+            {
+                LookAround(deltaTime, 1f);
             }
 
             return false;
+        }
+
+        /// <summary>위치를 아는 대상을 쫓는다. 닿을 수 없는 곳이면 가장 가까운 지점에서 지켜본다.</summary>
+        private bool Pursue(Vector3 position, float deltaTime)
+        {
+            _lastKnown = position;
+            _predicting = false;
+
+            if (!IsReachable(position, deltaTime))
+            {
+                return TickBlocked(deltaTime);
+            }
+
+            _blocked = false;
+            SetChaseBraking(false);
+            SetTarget(position);
+            _motor.MoveTo(position, _settings.Movement.ChaseSpeed);
+            return false;
+        }
+
+        /// <summary>
+        /// 닿을 수 없는 대상 앞에서의 행동: 갈 수 있는 가장 가까운 지점까지 가서 대상 쪽을 보다가, 시간이 지나면 수색으로 넘어간다.
+        /// 이동 명령은 처음 한 번과, 대상이 움직여 그 지점이 크게 바뀌었을 때만 낸다.
+        /// </summary>
+        private bool TickBlocked(float deltaTime)
+        {
+            if (!_blocked)
+            {
+                _blocked = true;
+                _blockedTimer = 0f;
+                _watchTimer = 0f;
+                SetChaseBraking(true);
+                MoveToBlockedPoint();
+            }
+            else if (HorizontalSqrDistance(_nearestReachable, _blockedPoint) >
+                     BlockedRepositionDistance * BlockedRepositionDistance)
+            {
+                MoveToBlockedPoint();
+            }
+
+            _blockedTimer += deltaTime;
+
+            if (_motor.HasArrived)
+            {
+                _watchTimer += deltaTime;
+                _motor.Face(_lastKnown, _settings.Alert.TurnSpeedDegrees, deltaTime);
+            }
+
+            // 대상이 덕트 안을 계속 기어 다니면 그 아래를 따라다니느라 도착하지 못한다. 전체 시간에도 상한을 둔다.
+            float watch = _settings.Chase.UnreachableWatchSeconds;
+            if (_watchTimer >= watch || _blockedTimer >= watch + _settings.Chase.LoseSightSeconds)
+            {
+                return EnterSearch();
+            }
+
+            return false;
+        }
+
+        private void MoveToBlockedPoint()
+        {
+            _blockedPoint = _nearestReachable;
+            Vector3 destination = IsInSafeZone(_blockedPoint) ? _motor.Position : _blockedPoint;
+            SetTarget(destination);
+            _motor.MoveTo(destination, _settings.Movement.ChaseSpeed);
+        }
+
+        /// <summary>
+        /// 유예가 끝났다. 마지막으로 안 위치에서 그때의 방향으로 추정한 지점까지 달린다. 명령은 여기서 한 번만 낸다.
+        /// 방향을 모르면 이미 마지막 위치로 가고 있으므로 새 명령이 없다.
+        /// </summary>
+        private void BeginPrediction()
+        {
+            _predicting = true;
+            _look.Reset();
+            SetChaseBraking(true);
+
+            Vector3 direction;
+            float speed;
+            if (!_motion.TryGetHeading(out direction, out speed))
+            {
+                return;
+            }
+
+            float distance = Mathf.Min(
+                speed * _settings.Chase.PredictSeconds, _settings.Chase.PredictMaxDistance);
+
+            Vector3 predicted;
+            if (!TryProject(_lastKnown, direction, distance, out predicted))
+            {
+                return;
+            }
+
+            SetTarget(predicted);
+            _motor.MoveTo(predicted, _settings.Movement.ChaseSpeed);
+        }
+
+        /// <summary>한 방향으로 걸어갈 수 있는 지점. 벽에 바로 막히거나 출입 금지 구역이면 false.</summary>
+        private bool TryProject(Vector3 from, Vector3 direction, float distance, out Vector3 point)
+        {
+            point = from;
+
+            if (distance <= 0f)
+            {
+                return false;
+            }
+
+            Vector3 limited = _motor.LimitToWalkable(from, from + direction * distance);
+            if (HorizontalSqrDistance(from, limited) < MinProjectDistance * MinProjectDistance || IsInSafeZone(limited))
+            {
+                return false;
+            }
+
+            point = limited;
+            return true;
+        }
+
+        private const float MinProjectDistance = 0.5f;
+
+        private void SetChaseBraking(bool braking)
+        {
+            if (_chaseBraking == braking)
+            {
+                return;
+            }
+
+            _chaseBraking = braking;
+            ApplyMotionProfile(braking);
+        }
+
+        /// <summary>
+        /// 추격을 끝내고 수색으로 들어간다: 마지막 위치 → 도망간 방향 → 주변.
+        /// </summary>
+        private bool EnterSearch()
+        {
+            if (_blocked)
+            {
+                _ignoreUnreachableSight = true;
+                _unreachableForgetTimer = 0f;
+            }
+
+            // 대상이 천장처럼 갈 수 없는 곳에 있었으면 그 아래부터 확인한다.
+            Vector3 start;
+            _motor.CanReach(_lastKnown, out start);
+
+            Vector3 direction;
+            float speed;
+            Vector3 flee = start;
+
+            // 연출이 조사 범위를 지정했으면 그 범위를 벗어나는 확인은 하지 않는다.
+            bool hasFlee = !_hasInvestigateOverride
+                && _motion.TryGetHeading(out direction, out speed)
+                && TryProject(start, direction, _settings.Investigate.FleeSearchDistance, out flee);
+
+            EnterInvestigate(start);
+
+            if (hasFlee)
+            {
+                _wanderCursor.QueueNext(flee);
+            }
+
+            return true;
         }
 
         // 상태 진입 시 행동 ------------------------------------------------
@@ -643,7 +1113,7 @@ namespace Pawntom.Enemy.Core
         /// <summary>
         /// 이동의 성격을 상태에 맞게 한 번 지정한다.
         /// <para>
-        /// <b>상태 진입에서만 부른다.</b> 매 틱 부르면 같은 값을 반복해서 쓰게 되고,
+        /// <b>상태 진입과, 추격 안에서 쫓는 방식이 바뀔 때(<see cref="SetChaseBraking"/>)만 부른다.</b> 매 틱 부르면 같은 값을 반복해서 쓰게 되고,
         /// 이동 구현이 그때마다 내부 상태를 되돌릴 여지가 생긴다.
         /// 경계는 이동하지 않으므로 <see cref="EnterAlert"/> 에서는 부르지 않는다.
         /// </para>
@@ -664,9 +1134,12 @@ namespace Pawntom.Enemy.Core
             // 진행 플래그만 되돌린다. 웨이포인트 번호는 유지된다 — 가던 지점부터 이어 간다.
             _patrol.Reset();
             _hasTarget = false;
+            _stall.Restart(_motor.Position);
+            _look.Reset();
 
             // 순찰 복귀는 완전한 포기다. 잔상까지 지운다.
             _sight.Forget();
+            _motion.Reset();
             return true;
         }
 
@@ -703,8 +1176,7 @@ namespace Pawntom.Enemy.Core
 
             _noDetectionTimer = 0f;
             _wanderCursor.SetAnchor(target);
-            SetTarget(target);
-            _motor.MoveTo(target, InvestigateSpeedNow());
+            DepartTo(target, InvestigateSpeedNow());
             return true;
         }
 
@@ -741,8 +1213,16 @@ namespace Pawntom.Enemy.Core
             // 추격의 목적지는 대상 본인이라 늘 목적지 근처다. 제동을 켜면 내내 브레이크가 걸린다(TASK-008 2.3).
             // 이동 명령보다 먼저 걸어야 이번 이동부터 새 성격이 적용된다.
             ApplyMotionProfile(false);
+            _chaseBraking = false;
 
             _lostSightTimer = 0f;
+            _lastKnown = target;
+            _predicting = false;
+            _blocked = false;
+            _reachTimer = 0f;
+            _reachUnknown = true;
+            _unreachableStreak = 0;
+            _ignoreUnreachableSight = false;
             SetTarget(target);
             _motor.MoveTo(target, _settings.Movement.ChaseSpeed);
             return true;
@@ -784,15 +1264,6 @@ namespace Pawntom.Enemy.Core
             }
 
             return _lastContactPoint;
-        }
-
-        /// <summary>
-        /// 대상에 대해 마지막으로 아는 좌표.
-        /// 이동 목표가 살아 있으면 그 좌표이고, 없으면 마지막 접촉 지점이다.
-        /// </summary>
-        private Vector3 LastKnownPoint
-        {
-            get { return _hasTarget ? _target : _lastContactPoint; }
         }
 
         private void SetTarget(Vector3 target)

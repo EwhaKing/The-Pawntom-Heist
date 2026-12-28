@@ -11,8 +11,24 @@ namespace Pawntom.Enemy.Core
         /// <summary>목적지로 이동을 시작하거나 목적지를 갱신한다.</summary>
         void MoveTo(Vector3 destination, float speed);
 
-        /// <summary>이동을 멈춘다.</summary>
+        /// <summary>그 자리에 즉시 멈춘다. 경계(하울링) 진입처럼 딱 서야 하는 순간에 쓴다.</summary>
         void Stop();
+
+        /// <summary>짧게 감속하며 멈춘다. 순찰·조사 중에 서는 자리에 쓴다.</summary>
+        void SlowToStop();
+
+        /// <summary>
+        /// 이 좌표에 있는 대상에게 걸어서 닿을 수 있는가. 이동 명령은 내지 않는다.
+        /// <para>길이 끊겨 있거나 대상이 너무 높이 있으면(천장 환풍구) false 다. 비용이 있으므로 매 틱 부르지 않는다.</para>
+        /// </summary>
+        /// <param name="nearest">닿을 수 있으면 <paramref name="target"/>, 없으면 갈 수 있는 가장 가까운 지점.</param>
+        bool CanReach(Vector3 target, out Vector3 nearest);
+
+        /// <summary>
+        /// <paramref name="from"/> 에서 <paramref name="to"/> 쪽으로 곧장 걸을 때 벽에 막히지 않고 갈 수 있는 마지막 지점.
+        /// 추정한 지점이 벽 너머 다른 방으로 잡히는 것을 막는다.
+        /// </summary>
+        Vector3 LimitToWalkable(Vector3 from, Vector3 to);
 
         /// <summary>
         /// 이동의 성격을 지정한다. 속도는 <see cref="MoveTo"/> 가 따로 받는다 —
@@ -39,7 +55,15 @@ namespace Pawntom.Enemy.Core
         /// <summary>마지막 목적지에 도달했는가.</summary>
         bool HasArrived { get; }
 
+        /// <summary>
+        /// 문을 부수느라 서 있는가. 그동안 두뇌는 대상을 놓쳤다고 여기지 않는다. 문을 다루지 않는 적은 늘 false.
+        /// </summary>
+        bool IsBusyAtDoor { get; }
+
         /// <summary>현재 월드 좌표.</summary>
         Vector3 Position { get; }
+
+        /// <summary>몸이 향한 방향.</summary>
+        Vector3 Forward { get; }
     }
 }

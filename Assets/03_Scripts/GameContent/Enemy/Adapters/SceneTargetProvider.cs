@@ -11,7 +11,7 @@ namespace Pawntom.Enemy.Adapters
     /// <para>
     /// 런타임에 스폰되는 대상(플레이어 등)은 <see cref="EnemyTargetRegistrar"/> 컴포넌트를
     /// 붙여 <b>스스로</b> 등록한다. 제공자는 누가 등록하는지 알지 않고, 스폰 코드는
-    /// 적 AI 를 알지 않는다. <see cref="RegisterTarget"/> 계열은 수동 등록 경로로 남겨 둔다.
+    /// 적 AI 를 알지 않는다.
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
@@ -36,24 +36,6 @@ namespace Pawntom.Enemy.Adapters
         public IReadOnlyList<Transform> Targets
         {
             get { return _set.Targets; }
-        }
-
-        /// <summary>씬에 제공자가 있으면 대상을 등록한다.</summary>
-        public static void RegisterTarget(Transform target)
-        {
-            if (_instance != null)
-            {
-                _instance.Register(target);
-            }
-        }
-
-        /// <summary>씬에 제공자가 있으면 대상을 해제한다.</summary>
-        public static void UnregisterTarget(Transform target)
-        {
-            if (_instance != null)
-            {
-                _instance.Unregister(target);
-            }
         }
 
         /// <inheritdoc/>

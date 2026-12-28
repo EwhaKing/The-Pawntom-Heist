@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Fusion;
 using Pawntom.Network;
+using Pawntom.Stage;
 using UnityEngine;
 
 /// <summary>
@@ -16,6 +18,7 @@ using UnityEngine;
 /// - 분전반(SecurityNode) 길게 누르기 캐스팅 시작
 /// - NetworkItem 획득 및 인벤토리 추가
 /// - 획득한 월드 아이템 제거 요청
+/// - 천장 덕트 그릴 안내. 출입 자체는 PlayerController 가 네트워크 입력으로 처리하고, 여기서는 그 누름을 다른 대상에 쓰지 않는다
 ///
 /// 사용 위치:
 /// - Player 프리팹 루트 오브젝트
@@ -63,8 +66,29 @@ public class PlayerInteraction : NetworkBehaviour
     [SerializeField] private LayerMask interactLayerMask = ~0;
 
     private PlayerData _playerData;
+    private PlayerController _playerController;
+    private bool _isLocalPlayer;
     private InventoryManager inventoryManager;
     private VaultKeyInventoryBridge _keyBridge;
+
+    // 안내 판정이 0.1초마다 돈다. 결과 배열과 목록을 매번 새로 만들지 않고 돌려 쓴다(메인 스레드에서만 부른다).
+    // 4m 안에서 한 번에 맞는 콜라이더는 수십 개를 넘지 않는다.
+    private const int MaxHits = 64;
+    private static readonly RaycastHit[] HitBuffer = new RaycastHit[MaxHits];
+    private static readonly RaycastHit[] PathBuffer = new RaycastHit[MaxHits];
+    private static readonly IComparer<RaycastHit> ByDistance = new HitDistanceComparer();
+    private static readonly List<NetworkItem> AimItems = new List<NetworkItem>(8);
+    private static readonly List<Bounds> AimBounds = new List<Bounds>(8);
+    private static readonly List<Renderer> RendererBuffer = new List<Renderer>(16);
+    private static readonly List<Collider> ColliderBuffer = new List<Collider>(8);
+
+    private sealed class HitDistanceComparer : IComparer<RaycastHit>
+    {
+        public int Compare(RaycastHit a, RaycastHit b)
+        {
+            return a.distance.CompareTo(b.distance);
+        }
+    }
 
     /// <summary>
     /// 내 플레이어가 E 로 무언가(기계·출발 버튼·격벽·아이템)를 건드렸다. 인자는 맞은 지점.
@@ -99,6 +123,8 @@ public class PlayerInteraction : NetworkBehaviour
     public override void Spawned()
     {
         _playerData = GetComponent<PlayerData>();
+        _playerController = GetComponent<PlayerController>();
+        _isLocalPlayer = Object.HasInputAuthority;
         inventoryManager = GetComponent<InventoryManager>();
         _keyBridge = GetComponent<VaultKeyInventoryBridge>();
 
@@ -114,13 +140,7 @@ public class PlayerInteraction : NetworkBehaviour
             return;
         }
 
-        // 씬의 CCTV/다른 MainCamera가 아니라 이 플레이어의 카메라를 사용합니다.
-        if (playerCamera == null)
-            playerCamera = GetComponent<PlayerController>()?.ViewCamera;
-        if (playerCamera == null)
-            playerCamera = GetComponentInChildren<Camera>(true);
-
-        if (playerCamera == null)
+        if (!TryResolveCamera())
         {
             Debug.LogWarning(
                 "[PlayerInteraction] MainCamera를 찾지 못했습니다."
@@ -130,6 +150,30 @@ public class PlayerInteraction : NetworkBehaviour
         Debug.Log(
             "[PlayerInteraction] 내 플레이어 상호작용 준비 완료"
         );
+    }
+
+    public override void Despawned(NetworkRunner runner, bool hasState)
+    {
+        ClearVentHint();
+    }
+
+    /// <summary>
+    /// 이 플레이어의 시점 카메라를 찾아 둔다. 씬의 CCTV 나 다른 MainCamera 는 쓰지 않는다.
+    /// 호스트에서 다른 플레이어를 검사할 때처럼 아직 없을 수 있어, 쓰기 직전에 다시 부른다.
+    /// </summary>
+    private bool TryResolveCamera()
+    {
+        if (playerCamera == null && _playerController != null)
+        {
+            playerCamera = _playerController.ViewCamera;
+        }
+
+        if (playerCamera == null)
+        {
+            playerCamera = GetComponentInChildren<Camera>(true);
+        }
+
+        return playerCamera != null;
     }
 
     /// <summary>
@@ -152,12 +196,14 @@ public class PlayerInteraction : NetworkBehaviour
         if (GameplayInputBlocker.IsBlocked ||
             Hacking.HackingManager.AnyHackingActive)
         {
+            ClearVentHint();
             return;
         }
 
         // 연출 중 잠금(튜토리얼 대사·오프닝 등)으로 게임 입력이 꺼져 있으면 상호작용·안내도 막는다.
         if (InputManager.Instance != null && !InputManager.Instance.IsGameplayInputEnabled)
         {
+            ClearVentHint();
             return;
         }
 
@@ -196,26 +242,87 @@ public class PlayerInteraction : NetworkBehaviour
         InteractPrompt.Show(_promptName);
     }
 
+    // ==========================================
+    // 천장 덕트 그릴
+    // ==========================================
+
+    private enum VentAim
+    {
+        None,
+
+        /// <summary>E 를 누르면 환풍구를 쓴다.</summary>
+        Ready,
+
+        /// <summary>환풍구를 쓰는 중이거나 겨눔의 경계다. 다른 상호작용에도 쓰지 않는다.</summary>
+        Reserved,
+
+        /// <summary>그릴을 겨눴지만 탈 수 없는 캐릭터다. 다른 상호작용은 그대로 된다.</summary>
+        WrongCat,
+    }
+
+    /// <summary>
+    /// 이번 누름이 환풍구 몫인가. PlayerController 의 틱 판정과 같은 함수로 묻는다. 화면(Update)과 틱의 자세가 조금 달라
+    /// 한쪽은 환풍구, 한쪽은 아이템으로 보는 일이 없게, 판정 경계 바로 바깥도 환풍구 몫으로 비워 둔다.
+    /// </summary>
+    private VentAim ResolveVentAim(out VentGrille grille, out VentUse use)
+    {
+        grille = null;
+        use = VentUse.None;
+
+        if (_playerController == null || !VentGrille.Any)
+        {
+            return VentAim.None;
+        }
+
+        if (_playerController.IsVentRiding)
+        {
+            return VentAim.Reserved;
+        }
+
+        bool canPass = VentGrille.CanPlayerRide(_playerData);
+        grille = _playerController.FindVentTarget(false, out use);
+
+        if (grille != null)
+        {
+            return canPass || use == VentUse.Exit ? VentAim.Ready : VentAim.WrongCat;
+        }
+
+        bool nearVent = _playerController.FindVentTarget(true, out VentUse nearUse) != null;
+        return nearVent && (canPass || nearUse == VentUse.Exit) ? VentAim.Reserved : VentAim.None;
+    }
+
+    private void ClearVentHint()
+    {
+        // 정적 표시 상태라 내 플레이어만 지운다.
+        if (_isLocalPlayer)
+        {
+            VentGrille.SetLocalBlocked(null);
+        }
+    }
+
     private string ResolvePromptName()
     {
         // 죽은 동안에는 안내를 띄우지 않는다(E 도 막혀 있다).
         if (_playerData != null && _playerData.IsDead)
         {
+            ClearVentHint();
             return null;
         }
 
-        // 씬의 다른 MainCamera 가 아니라 이 플레이어의 카메라를 쓴다(TryInteract 와 같은 복구 순서).
-        if (playerCamera == null)
-        {
-            playerCamera = GetComponent<PlayerController>()?.ViewCamera;
+        VentAim ventAim = ResolveVentAim(out VentGrille grille, out VentUse ventUse);
+        VentGrille.SetLocalBlocked(ventAim == VentAim.WrongCat ? grille : null);
 
-            if (playerCamera == null)
-            {
-                playerCamera = GetComponentInChildren<Camera>(true);
-            }
+        if (ventAim == VentAim.Ready)
+        {
+            return grille.PromptName(ventUse);
         }
 
-        if (playerCamera == null)
+        if (ventAim == VentAim.Reserved)
+        {
+            return null;
+        }
+
+        if (!TryResolveCamera())
         {
             return null;
         }
@@ -301,10 +408,25 @@ public class PlayerInteraction : NetworkBehaviour
             return "아이템";
         }
 
-        // 팔 수 있는 물건이면 가치(판매가)를 이름 옆에 보여 준다. 열쇠처럼 값이 없는 물건은 이름만.
-        return data.sellPrice > 0
-            ? $"{data.itemName}  <color=#FFD54A>{data.sellPrice} G</color>"
-            : data.itemName;
+        return ItemLabel(data);
+    }
+
+    private ItemData _labelItem;
+    private string _label;
+
+    // 팔 수 있는 물건이면 가치(판매가)를 이름 옆에 보여 준다. 열쇠처럼 값이 없는 물건은 이름만.
+    // 같은 물건을 겨누는 동안에는 문구를 다시 만들지 않는다.
+    private string ItemLabel(ItemData data)
+    {
+        if (_labelItem != data)
+        {
+            _labelItem = data;
+            _label = data.sellPrice > 0
+                ? $"{data.itemName}  <color=#FFD54A>{data.sellPrice} G</color>"
+                : data.itemName;
+        }
+
+        return _label;
     }
 
     /// <summary>
@@ -324,14 +446,21 @@ public class PlayerInteraction : NetworkBehaviour
             return;
         }
 
-        // 카메라 참조 복구
-        if (playerCamera == null)
+        // 환풍구 출입은 PlayerController 가 같은 누름을 네트워크 입력으로 받아 처리한다. 여기서는 다른 대상에 쓰지 않는다.
+        VentAim ventAim = ResolveVentAim(out VentGrille grille, out _);
+
+        if (ventAim == VentAim.Ready)
         {
-            playerCamera = GetComponent<PlayerController>()?.ViewCamera;
-            if (playerCamera == null) playerCamera = GetComponentInChildren<Camera>(true);
+            LocalInteracted?.Invoke(grille.AimPoint);
+            return;
         }
 
-        if (playerCamera == null)
+        if (ventAim == VentAim.Reserved)
+        {
+            return;
+        }
+
+        if (!TryResolveCamera())
         {
             Debug.LogError(
                 "[PlayerInteraction] playerCamera가 없습니다."
@@ -627,30 +756,33 @@ public class PlayerInteraction : NetworkBehaviour
     /// <summary>
     /// 광선(과 보조 SphereCast)에 걸린 아이템 중 조준선이 실제로 겨눈 것을 고른다.
     /// 판정은 콜라이더가 아니라 렌더러 경계로 한다(<see cref="Pawntom.Player.Core.InteractAimSelector"/>).
-    /// 아이템이 아닌 단단한 물체(벽 등)보다 뒤에 있는 아이템은 고르지 않는다. E 를 누를 때만 불린다.
+    /// 아이템이 아닌 단단한 물체(벽 등)보다 뒤에 있는 아이템은 고르지 않는다. 안내 표시와 E 입력이 함께 쓴다.
     /// </summary>
     private NetworkItem FindAimedItem(Ray ray)
     {
-        System.Collections.Generic.List<NetworkItem> items = new System.Collections.Generic.List<NetworkItem>(4);
         float blockDistance = float.MaxValue;
+        AimItems.Clear();
+        AimBounds.Clear();
 
-        CollectItems(Physics.RaycastAll(ray, interactDistance, interactLayerMask, QueryTriggerInteraction.Collide), items, ref blockDistance);
-        CollectItems(Physics.SphereCastAll(ray, interactRadius, interactDistance, interactLayerMask, QueryTriggerInteraction.Collide), items, ref blockDistance);
+        int count = Physics.RaycastNonAlloc(ray, HitBuffer, interactDistance, interactLayerMask, QueryTriggerInteraction.Collide);
+        CollectItems(HitBuffer, count, AimItems, ref blockDistance);
+        count = Physics.SphereCastNonAlloc(ray, interactRadius, HitBuffer, interactDistance, interactLayerMask, QueryTriggerInteraction.Collide);
+        CollectItems(HitBuffer, count, AimItems, ref blockDistance);
 
-        System.Collections.Generic.List<Bounds> visuals = new System.Collections.Generic.List<Bounds>(items.Count);
-
-        for (int i = 0; i < items.Count; i++)
+        for (int i = 0; i < AimItems.Count; i++)
         {
-            visuals.Add(VisualBounds(items[i]));
+            AimBounds.Add(VisualBounds(AimItems[i]));
         }
 
-        int chosen = Pawntom.Player.Core.InteractAimSelector.Choose(ray, interactDistance, visuals, interactRadius, blockDistance);
-        return chosen >= 0 ? items[chosen] : null;
+        int chosen = Pawntom.Player.Core.InteractAimSelector.Choose(ray, interactDistance, AimBounds, interactRadius, blockDistance);
+        NetworkItem result = chosen >= 0 ? AimItems[chosen] : null;
+        AimItems.Clear();
+        return result;
     }
 
-    private void CollectItems(RaycastHit[] hits, System.Collections.Generic.List<NetworkItem> items, ref float blockDistance)
+    private void CollectItems(RaycastHit[] hits, int count, List<NetworkItem> items, ref float blockDistance)
     {
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < count; i++)
         {
             Collider col = hits[i].collider;
 
@@ -699,11 +831,11 @@ public class PlayerInteraction : NetworkBehaviour
     {
         bool has = false;
         Bounds bounds = new Bounds(item.transform.position, Vector3.zero);
-        Renderer[] renderers = item.GetComponentsInChildren<Renderer>();
+        item.GetComponentsInChildren(RendererBuffer);
 
-        for (int i = 0; i < renderers.Length; i++)
+        for (int i = 0; i < RendererBuffer.Count; i++)
         {
-            Renderer renderer = renderers[i];
+            Renderer renderer = RendererBuffer[i];
 
             if (!renderer.enabled || renderer.bounds.size.sqrMagnitude < 0.0001f)
             {
@@ -721,25 +853,28 @@ public class PlayerInteraction : NetworkBehaviour
             }
         }
 
+        RendererBuffer.Clear();
+
         if (has)
         {
             return bounds;
         }
 
-        Collider[] colliders = item.GetComponentsInChildren<Collider>();
+        item.GetComponentsInChildren(ColliderBuffer);
 
-        for (int i = 0; i < colliders.Length; i++)
+        for (int i = 0; i < ColliderBuffer.Count; i++)
         {
             if (i == 0)
             {
-                bounds = colliders[i].bounds;
+                bounds = ColliderBuffer[i].bounds;
             }
             else
             {
-                bounds.Encapsulate(colliders[i].bounds);
+                bounds.Encapsulate(ColliderBuffer[i].bounds);
             }
         }
 
+        ColliderBuffer.Clear();
         return bounds;
     }
 
@@ -758,14 +893,15 @@ public class PlayerInteraction : NetworkBehaviour
         selectedHit = default;
 
         // 1차: 카메라 정면의 정확한 Raycast
-        RaycastHit[] rayHits = Physics.RaycastAll(
+        int rayCount = Physics.RaycastNonAlloc(
             ray,
+            HitBuffer,
             interactDistance,
             interactLayerMask,
             QueryTriggerInteraction.Collide
         );
 
-        bool hasDirectHit = TrySelectClosestHit(rayHits, out RaycastHit directHit);
+        bool hasDirectHit = TrySelectClosestHit(HitBuffer, rayCount, out RaycastHit directHit);
         if (hasDirectHit && IsInteractionCollider(directHit.collider))
         {
             selectedHit = directHit;
@@ -783,17 +919,21 @@ public class PlayerInteraction : NetworkBehaviour
         // 바닥/벽을 맞혔어도 그 앞의 작은 아이템을 보조 탐색합니다.
         // 단, 벽 너머까지 탐색 거리를 늘리지는 않습니다.
         float searchDistance = hasDirectHit ? Mathf.Min(interactDistance, directHit.distance) : interactDistance;
-        RaycastHit[] sphereHits = Physics.SphereCastAll(
+        int sphereCount = Physics.SphereCastNonAlloc(
             ray,
             interactRadius,
+            HitBuffer,
             searchDistance,
             interactLayerMask,
             QueryTriggerInteraction.Collide
         );
 
-        System.Array.Sort(sphereHits, (a, b) => a.distance.CompareTo(b.distance));
-        foreach (RaycastHit candidate in sphereHits)
+        System.Array.Sort(HitBuffer, 0, sphereCount, ByDistance);
+
+        for (int i = 0; i < sphereCount; i++)
         {
+            RaycastHit candidate = HitBuffer[i];
+
             if (candidate.collider == null || IsMyCollider(candidate.collider) ||
                 !IsInteractionCollider(candidate.collider) || !HasClearInteractionPath(ray.origin, candidate.collider))
                 continue;
@@ -833,13 +973,14 @@ public class PlayerInteraction : NetworkBehaviour
         Vector3 delta = target.ClosestPoint(origin) - origin;
         if (delta.sqrMagnitude < 0.0001f) return true;
         NetworkItem item = target.GetComponentInParent<NetworkItem>();
-        RaycastHit[] hits = Physics.RaycastAll(origin, delta.normalized, delta.magnitude,
+        int count = Physics.RaycastNonAlloc(origin, delta.normalized, PathBuffer, delta.magnitude,
             interactLayerMask, QueryTriggerInteraction.Ignore);
-        foreach (RaycastHit hit in hits)
+        for (int i = 0; i < count; i++)
         {
-            if (IsMyCollider(hit.collider) || hit.collider == target) continue;
+            Collider hit = PathBuffer[i].collider;
+            if (IsMyCollider(hit) || hit == target) continue;
             // 같은 아이템의 다른 콜라이더는 장애물로 취급하지 않습니다.
-            if (item != null && hit.collider.GetComponentInParent<NetworkItem>() == item) continue;
+            if (item != null && hit.GetComponentInParent<NetworkItem>() == item) continue;
             return false;
         }
         return true;
@@ -857,23 +998,17 @@ public class PlayerInteraction : NetworkBehaviour
     /// </summary>
     private bool TrySelectClosestHit(
         RaycastHit[] hits,
+        int count,
         out RaycastHit selectedHit)
     {
         selectedHit = default;
 
-        if (hits == null || hits.Length == 0)
-        {
-            return false;
-        }
-
         // 카메라에서 가까운 순서로 정렬
-        System.Array.Sort(
-            hits,
-            (a, b) => a.distance.CompareTo(b.distance)
-        );
+        System.Array.Sort(hits, 0, count, ByDistance);
 
-        foreach (RaycastHit hit in hits)
+        for (int i = 0; i < count; i++)
         {
+            RaycastHit hit = hits[i];
             Collider col = hit.collider;
 
             if (col == null)
@@ -969,6 +1104,11 @@ public class PlayerInteraction : NetworkBehaviour
             RPC_PickupFeedback((int)PickupFeedback.RequesterDead, "획득 거절: 호스트에서 이 플레이어를 사망 상태로 판정했습니다.");
             return;
         }
+        if (_playerController != null && _playerController.IsVentRiding)
+        {
+            RPC_PickupFeedback((int)PickupFeedback.Blocked, "획득 거절: 호스트에서 이 플레이어가 환풍구를 오르내리는 중입니다.");
+            return;
+        }
         if (itemObject == null || !itemObject.IsValid || itemObject.Runner != Runner)
         {
             RPC_PickupFeedback((int)PickupFeedback.ItemNotFound, "획득 거절: 호스트에서 요청한 네트워크 아이템을 찾을 수 없습니다.");
@@ -1008,7 +1148,32 @@ public class PlayerInteraction : NetworkBehaviour
         }
         RPC_PickupFeedback((int)PickupFeedback.Accepted, $"획득 성공: {itemObject.name}, ItemId={item.ItemId}");
         item.IsPickedUp = true;
+        _playerController?.NotifyInteractionConsumed();
         Runner.Despawn(itemObject);
+    }
+
+    /// <summary>
+    /// 호스트 전용. 바닥의 아이템 없이 가방에 바로 넣고 그 칸을 손에 들게 한다(치트).
+    /// 가방이 가득 찼으면 줍기와 똑같이 본인 화면에 알린다.
+    /// </summary>
+    public bool TryGiveItemOnAuthority(int itemId)
+    {
+        InventoryManager inventory = GetComponent<InventoryManager>();
+
+        if (!Object.HasStateAuthority || inventory == null)
+        {
+            return false;
+        }
+
+        if (!inventory.TryAddItem(itemId))
+        {
+            RPC_PickupFeedback((int)PickupFeedbackRule.ResolveAddFailure(inventory.HasEmptySlot()),
+                $"지급 거절: ItemId={itemId}");
+            return false;
+        }
+
+        RPC_PickupFeedback((int)PickupFeedback.Accepted, $"지급: ItemId={itemId}");
+        return true;
     }
 
     // 호스트는 클라이언트보다 조금 늦은 위치를 본다. 클라이언트가 가까이 갔다고 본 줍기가 지연 때문에 거절되지 않게 여유를 둔다.
@@ -1017,23 +1182,10 @@ public class PlayerInteraction : NetworkBehaviour
     // 시선 경로의 끝에서 이만큼은 막힘으로 세지 않는다. 벽에 딱 붙은 그림은 벽 표면이 도착점과 같은 자리에 있다.
     private const float PickupPathEndMargin = 0.15f;
 
-    /// <summary>
-    /// 줍기 판정의 눈 위치. 호스트에서 다른 플레이어를 검사할 때는 그 플레이어의 카메라가 아직 없을 수 있어 그때 찾아 둔다.
-    /// 카메라가 없으면 발 위치를 쓴다.
-    /// </summary>
+    /// <summary>줍기 판정의 눈 위치. 카메라가 없으면 발 위치를 쓴다.</summary>
     private Vector3 PickupOrigin()
     {
-        if (playerCamera == null)
-        {
-            playerCamera = GetComponent<PlayerController>()?.ViewCamera;
-
-            if (playerCamera == null)
-            {
-                playerCamera = GetComponentInChildren<Camera>(true);
-            }
-        }
-
-        return playerCamera != null ? playerCamera.transform.position : transform.position;
+        return TryResolveCamera() ? playerCamera.transform.position : transform.position;
     }
 
     /// <summary>
@@ -1053,11 +1205,11 @@ public class PlayerInteraction : NetworkBehaviour
             return true;
         }
 
-        RaycastHit[] hits = Physics.RaycastAll(origin, delta.normalized, length, interactLayerMask, QueryTriggerInteraction.Ignore);
+        int count = Physics.RaycastNonAlloc(origin, delta.normalized, PathBuffer, length, interactLayerMask, QueryTriggerInteraction.Ignore);
 
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < count; i++)
         {
-            Collider col = hits[i].collider;
+            Collider col = PathBuffer[i].collider;
 
             if (col == null || IsMyCollider(col) || col.GetComponentInParent<NetworkItem>() != null)
             {

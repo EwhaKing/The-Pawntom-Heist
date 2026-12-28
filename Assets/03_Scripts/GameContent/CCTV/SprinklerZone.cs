@@ -167,11 +167,35 @@ public class SprinklerZone : NetworkBehaviour
         }
 
         ApplyVisual();
+        PrepareShape(null);
         StateChanged?.Invoke(this);
+    }
+
+    /// <summary>
+    /// 방 모양을 미리 계산해 둔다. 가동 순간에 계산하면 그 프레임이 끊긴다.
+    /// 본부가 아직 도킹 자리로 옮겨지지 않았으면(벽 위치가 바뀐다) 옮겨진 뒤에 한다.
+    /// </summary>
+    private void PrepareShape(StageNetworkState stage)
+    {
+        StageNetworkState.PlanReady -= PrepareShape;
+
+        if (stage == null && StageNetworkState.ResolveSpawnMode(out _) == Pawntom.Stage.StageSpawnMode.Wait)
+        {
+            StageNetworkState.PlanReady += PrepareShape;
+            return;
+        }
+
+        _ = Shape;
+    }
+
+    private void OnDestroy()
+    {
+        StageNetworkState.PlanReady -= PrepareShape;
     }
 
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
+        StageNetworkState.PlanReady -= PrepareShape;
         _cooldown?.Clear();
         ReleaseEnemies(true);
     }
@@ -337,7 +361,7 @@ public class SprinklerZone : NetworkBehaviour
                 continue;
             }
 
-            PlayerController controller = player.GetComponent<PlayerController>();
+            PlayerController controller = player.Controller;
 
             if (controller != null)
             {
@@ -402,6 +426,8 @@ public class SprinklerZone : NetworkBehaviour
 
             if (enemy == null)
             {
+                // 파괴된 적은 되돌릴 속도가 없다. 정적 목록에 남은 항목만 치운다.
+                EnemySlowHolders.Remove(enemy);
                 continue;
             }
 

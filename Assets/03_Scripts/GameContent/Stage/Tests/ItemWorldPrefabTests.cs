@@ -13,8 +13,8 @@ namespace Pawntom.Stage.Tests
     {
         private const string ItemDataFolder = "Assets/07_ScriptableObject/ItemData";
 
-        // 1층 레벨 데이터가 쓰는 아이템: 캣닢 1, 전리품 2~5, 금고 열쇠 10.
-        private static readonly int[] StageItemIds = { 1, 2, 3, 4, 5, 10 };
+        // 1층 레벨 데이터가 쓰는 아이템: 캣닢 1, 전리품 2~6, 금고 열쇠 10.
+        private static readonly int[] StageItemIds = { 1, 2, 3, 4, 5, 6, 10 };
 
         private static Dictionary<int, GameObject> LoadItemPrefabs()
         {

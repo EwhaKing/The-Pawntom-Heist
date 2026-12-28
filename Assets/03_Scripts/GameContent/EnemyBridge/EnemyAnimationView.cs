@@ -32,6 +32,10 @@ namespace Pawntom.EnemyBridge
         private static readonly int LocomotionHash = Animator.StringToHash("Locomotion");
         private static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
         private static readonly int AttackHash = Animator.StringToHash("Attack");
+        private static readonly int BreachHash = Animator.StringToHash("Breach");
+
+        // 이 안에 닫힌 문을 마주하고 멈춰 있으면 부수는 중이다(m).
+        private const float BreachReach = 2.4f;
 
         [SerializeField] private Animator animator;
 
@@ -50,15 +54,32 @@ namespace Pawntom.EnemyBridge
         [Tooltip("발밑 바닥을 찾는 최대 거리(m). 이보다 바닥이 멀면(공중·계단 끝) 맞추지 않는다")]
         [SerializeField, Min(0.01f)] private float groundSearchDistance = 0.4f;
 
+        [Tooltip("쫓다가 닫힌 문을 만나면 어깨로 들이받아 부순다(브루투스). 끄면 그 동작을 쓰지 않는다")]
+        [SerializeField] private bool breaksDoors;
+
+        private bool _breaching;
+
         private EnemyAgent _agent;
         private NetworkEnemyAgent _network;
         private PlayerLocomotionModel _model;
-        private float _walkSpeed;
-        private float _runSpeed;
+        private float _topSpeed;    // 가장 빠른 이동(추격). 순간이동한 프레임의 값이 튀지 않게 막는다
+        private float _shownSpeed;  // 재생 배율에 쓰는, 부드럽게 따라가는 실제 속도
         private Vector3 _lastPosition;
         private bool _hasLast;
         private float _attackCooldown;
         private bool _wasStunned;
+
+        /// <summary>
+        /// 바닥 보정 위에 더 올릴 높이(월드 m). 깡충 뛰기 같은 연출이 쓴다.
+        /// 모델 위치는 LateUpdate 에서 이 뷰가 정하므로, 다른 곳에서 직접 옮기면 같은 프레임에 덮어써진다.
+        /// </summary>
+        public float ExtraLift { get; set; }
+
+        /// <summary>이 뷰가 높이를 정하는 모델. 없으면 null.</summary>
+        public Transform ModelRoot
+        {
+            get { return modelRoot; }
+        }
 
         private Vector3 _modelHome;
         private float _soleLocalY;
@@ -70,9 +91,12 @@ namespace Pawntom.EnemyBridge
             _agent = GetComponent<EnemyAgent>();
             _network = GetComponent<NetworkEnemyAgent>();
 
-            _walkSpeed = _agent != null ? _agent.Settings.Movement.PatrolSpeed : 2f;
-            _runSpeed = _agent != null ? _agent.Settings.Movement.ChaseSpeed : 4f;
-            _model = new PlayerLocomotionModel(_walkSpeed, _runSpeed, speedSmoothing, 0f, float.MaxValue);
+            float patrolSpeed = _agent != null ? _agent.Settings.Movement.PatrolSpeed : 2f;
+            _topSpeed = _agent != null ? _agent.Settings.Movement.ChaseSpeed : 4f;
+
+            float walkSpeed = EnemyGait.TopWalkSpeed(patrolSpeed, walkClipSpeed);
+            float runSpeed = EnemyGait.FullRunSpeed(_topSpeed, walkSpeed, runClipSpeed);
+            _model = new PlayerLocomotionModel(walkSpeed, runSpeed, speedSmoothing, 0f, float.MaxValue);
 
             if (animator != null)
             {
@@ -141,7 +165,59 @@ namespace Pawntom.EnemyBridge
             }
 
             UpdateLocomotion(deltaTime);
+            UpdateBreach();
             UpdateAttack(deltaTime);
+        }
+
+        private void UpdateBreach()
+        {
+            if (!breaksDoors || animator == null)
+            {
+                return;
+            }
+
+            // 부수는 중인지는 상태 권한만 안다. 다른 피어는 눈에 보이는 것으로 판단한다 —
+            // 쫓던 적이 닫힌 문을 마주하고 멈춰 섰다면 부수는 중이다. 네트워크 값을 하나 더 쓰지 않으려는 것이다.
+            bool known = _network == null || _network.HasStateAuthority;
+            bool breaching = known ? _agent != null && _agent.IsBreachingDoor : FacesClosedDoor();
+
+            if (breaching != _breaching)
+            {
+                _breaching = breaching;
+                animator.SetBool(BreachHash, breaching);
+            }
+        }
+
+        private bool FacesClosedDoor()
+        {
+            if (CurrentState() != EnemyState.Chase || _shownSpeed > (_breaching ? 1.2f : 0.5f))
+            {
+                return false;
+            }
+
+            IReadOnlyList<IEnemyDoorway> doors = EnemyDoorways.All;
+
+            for (int i = 0; i < doors.Count; i++)
+            {
+                if (doors[i].IsPassable)
+                {
+                    continue;
+                }
+
+                Vector3 through = doors[i].Through;
+                Vector3 offset = doors[i].Center - transform.position;
+                offset.y = 0f;
+                float ahead = Vector3.Dot(offset, through);
+                float beside = (offset - through * ahead).magnitude;
+
+                if (Mathf.Abs(ahead) <= BreachReach && beside <= doors[i].HalfWidth &&
+                    Vector3.Dot(transform.forward, through * Mathf.Sign(ahead)) > 0.7f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void LateUpdate()
@@ -172,30 +248,19 @@ namespace Pawntom.EnemyBridge
             float horizontalSpeed = Mathf.Sqrt(dx * dx + dz * dz) / deltaTime;
             _model.Tick(horizontalSpeed, 0f, true, deltaTime);
 
+            // 걸음걸이(_model)와 같은 빠르기로 따라간다. 뛰기에 다다른 뒤에도 실제 속도를 알아야 다리가 몸과 맞는다.
+            float follow = speedSmoothing > 0f ? 1f - Mathf.Exp(-speedSmoothing * deltaTime) : 1f;
+            _shownSpeed += (Mathf.Min(horizontalSpeed, _topSpeed) - _shownSpeed) * follow;
+
+            // K-9 기준 순찰 속도면 Walk 1.5배, 추격 속도면 Run 2.2배 — 다리 움직임이 실제 이동과 맞는다.
             float locomotion = _model.Locomotion;
             animator.SetFloat(LocomotionHash, locomotion);
-            animator.SetFloat(MoveSpeedHash, MoveAnimationSpeed(locomotion));
+            animator.SetFloat(MoveSpeedHash, EnemyGait.Playback(_shownSpeed, locomotion, walkClipSpeed, runClipSpeed));
         }
 
         /// <summary>
-        /// 이동 상태 재생 배율 = 지금 속도 ÷ 지금 블렌드(Walk↔Run)가 1배속일 때 나아가는 속도.
-        /// 순찰 속도면 Walk 1.9배, 추격 속도면 Run 2.9배 — 다리 움직임이 실제 이동과 맞는다.
-        /// </summary>
-        private float MoveAnimationSpeed(float locomotion)
-        {
-            float speed = locomotion <= 1f
-                ? locomotion * _walkSpeed
-                : _walkSpeed + (locomotion - 1f) * (_runSpeed - _walkSpeed);
-
-            float blend = Mathf.Clamp01(locomotion - 1f);
-            float clipSpeed = Mathf.Lerp(walkClipSpeed, runClipSpeed, blend);
-
-            // 멈추는 중(Idle 로 넘어가는 짧은 순간)에 다리가 거의 멈춰 보이지 않게 아래를 받친다.
-            return Mathf.Clamp(speed / clipSpeed, 0.6f, 4f);
-        }
-
-        /// <summary>
-        /// 추격 중 공격 거리 안에 플레이어가 있으면 공격 간격마다 물기 동작을 낸다(피해 판정과 같은 거리·간격·규칙).
+        /// 추격 중 공격 거리 안에 플레이어가 있으면 공격 간격마다 물기 동작을 낸다.
+        /// 닿는지는 실제 피해와 같은 <see cref="EnemyContactDamage.IsWithinReach"/> 로 보고, 벽 너머면 물지 않는다.
         /// 한 번 문 뒤 멈춰 있는(스턴) 동안은 물기 동작을 내지 않는다 — 예전에는 피해 없이 무는 모션만 반복됐다.
         /// </summary>
         private void UpdateAttack(float deltaTime)
@@ -229,23 +294,22 @@ namespace Pawntom.EnemyBridge
             }
 
             EnemyAttackSettings attack = _agent.Settings.Attack;
-            float rangeSqr = attack.Range * attack.Range;
-            Vector3 self = transform.position;
+            EnemyAttacker self = new EnemyAttacker(
+                transform.position, attack.Range, attack.Damage, attack.CooldownSeconds, _agent.BodyBelowPivot);
             IReadOnlyList<Transform> targets = provider.Targets;
 
             for (int i = 0; i < targets.Count; i++)
             {
                 Transform target = targets[i];
 
-                if (target == null)
+                // 감지되지 않는 자리(천장 덕트 등)의 대상에게는 무는 시늉을 하지 않는다.
+                if (target == null || EnemyBlindZone.IsHidden(target.position))
                 {
                     continue;
                 }
 
-                float dx = target.position.x - self.x;
-                float dz = target.position.z - self.z;
-
-                if (dx * dx + dz * dz <= rangeSqr)
+                if (EnemyContactDamage.IsWithinReach(self, target.position, EnemyContactDamage.DefaultVerticalTolerance, out _) &&
+                    !EnemySightOcclusion.IsBlocked(self.Position, _agent.EyePosition, target))
                 {
                     animator.SetTrigger(AttackHash);
                     _attackCooldown = attack.CooldownSeconds;
@@ -310,7 +374,7 @@ namespace Pawntom.EnemyBridge
 
             Transform parent = modelRoot.parent;
             float parentScale = parent != null ? Mathf.Max(0.0001f, parent.lossyScale.y) : 1f;
-            modelRoot.localPosition = _modelHome + Vector3.up * (_groundOffset / parentScale);
+            modelRoot.localPosition = _modelHome + Vector3.up * ((_groundOffset + ExtraLift) / parentScale);
         }
     }
 }

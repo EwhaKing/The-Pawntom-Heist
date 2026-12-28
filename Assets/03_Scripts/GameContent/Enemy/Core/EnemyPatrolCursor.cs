@@ -50,6 +50,21 @@ namespace Pawntom.Enemy.Core
         // 정지 명령이 이미 나갔는지. 제자리 대기 중에 매 틱 정지 명령이 나가는 것을 막는다.
         private bool _stopped;
 
+        // 이번 틱에 웨이포인트에서 대기 중이었는지.
+        private bool _waiting;
+
+        /// <summary>웨이포인트에 도착해 다음 출발을 기다리는 중인가.</summary>
+        public bool IsWaiting
+        {
+            get { return _waiting; }
+        }
+
+        /// <summary>갈 곳이 없어 제자리에 서 있는가(경로 없음 또는 순회 종료).</summary>
+        public bool IsIdle
+        {
+            get { return _stopped; }
+        }
+
         /// <summary>현재 향하고 있는 웨이포인트 번호. 경로가 없으면 0.</summary>
         public int WaypointIndex
         {
@@ -125,6 +140,7 @@ namespace Pawntom.Enemy.Core
             float deltaTime, bool hasArrived, float waitSeconds, out Vector3 destination)
         {
             destination = default(Vector3);
+            _waiting = false;
 
             int count = _waypoints == null ? 0 : _waypoints.Count;
 
@@ -154,10 +170,27 @@ namespace Pawntom.Enemy.Core
             _waypointWaitTimer += deltaTime;
             if (_waypointWaitTimer < waitSeconds)
             {
+                _waiting = true;
                 return EnemyPatrolAction.None;
             }
 
+            return SkipWaypoint(out destination);
+        }
+
+        /// <summary>
+        /// 지금 향하던 지점을 끝낸 것으로 치고 다음 지점으로 넘어간다.
+        /// 대기를 마쳤을 때와, 길이 막혀 그 지점을 포기할 때 쓴다. 넘어가는 규칙은 둘이 같다.
+        /// </summary>
+        public EnemyPatrolAction SkipWaypoint(out Vector3 destination)
+        {
+            destination = default(Vector3);
             _waypointWaitTimer = 0f;
+
+            int count = _waypoints == null ? 0 : _waypoints.Count;
+            if (count == 0)
+            {
+                return StopOnce();
+            }
 
             int next = _waypointIndex + 1;
             if (next >= count)

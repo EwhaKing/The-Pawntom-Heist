@@ -440,7 +440,10 @@ public sealed class OptionsMenuView : MonoBehaviour
     /// <summary>작업 사본을 적용한다. 키 설정은 InputManager 가 가진 최신 값을 그대로 쓴다(옵션창이 옛 값으로 되돌리지 않게).</summary>
     private void Push(bool save)
     {
-        _working.BindingOverridesJson = InputManager.Instance.SaveBindingOverrides();
+        // 슬라이더를 끄는 동안(save 아님)에는 키 설정을 다시 직렬화하지 않는다. 키가 바뀌면 GameSettingsManager 가 이미 최신 값을 들고 있다.
+        _working.BindingOverridesJson = save
+            ? InputManager.Instance.SaveBindingOverrides()
+            : GameSettingsManager.Instance.Current.BindingOverridesJson;
         GameSettingsManager.Instance.Apply(_working, save);
         _working = GameSettingsManager.Instance.Current;
         _dirty |= !save;

@@ -1,4 +1,6 @@
 using Fusion;
+using Pawntom.Enemy.Adapters;
+using Pawntom.Enemy.Core;
 using Pawntom.Network;
 using Pawntom.Stage;
 using UnityEngine;
@@ -12,6 +14,7 @@ using UnityEngine.AI;
 /// - 실제 격벽 열림/닫힘 처리
 /// - 열린 상태에서는 실제 벽 Renderer/Collider를 끔
 /// - 닫힌 상태에서는 실제 벽 Renderer/Collider를 켬
+/// - 같은 오브젝트에 <see cref="SlidingDoorView"/> 가 있으면 Renderer 를 끄는 대신 문짝을 양쪽으로 열고 닫는다(Collider 는 똑같이 바로 바뀐다)
 /// - CCTV/미니맵용 격벽 표시만 빨강/파랑으로 변경
 ///
 /// 특징:
@@ -27,7 +30,7 @@ using UnityEngine.AI;
 /// 사용 위치:
 /// - 실제 맵의 Wall_01, Wall_02 같은 격벽 오브젝트에 붙임
 /// </summary>
-public class ControllableWall : NetworkBehaviour
+public class ControllableWall : NetworkBehaviour, IEnemyDoorway
 {
     [Header("Actual Wall")]
     [Tooltip("실제 맵에서 보이는 벽 Renderer")]
@@ -89,6 +92,13 @@ public class ControllableWall : NetworkBehaviour
     [Tooltip("닫힐 차례에 문 자리에 플레이어가 있으면 이만큼 미룬다(끼임 방지)")]
     [SerializeField, Min(0.1f)] private float closeRetrySeconds = 0.5f;
 
+    [Header("Breach (브루투스)")]
+    [Tooltip("브루투스가 몇 번 들이받으면 부서지는가. GAME_DESIGN §3.3: 3초간 3회 충돌")]
+    [SerializeField, Range(1, 10)] private int breachDurability = 3;
+
+    [Tooltip("브루투스가 순찰하며 연 문이 다시 닫히기까지의 시간. 지나가는 동안에는 닫히지 않는다")]
+    [SerializeField, Min(0.5f)] private float enemyOpenSeconds = 2.5f;
+
     [Networked, OnChangedRender(nameof(OnWallStateChanged))]
     public NetworkBool IsUnlocked { get; private set; }
 
@@ -97,6 +107,17 @@ public class ControllableWall : NetworkBehaviour
 
     /// <summary>현장에서 연 경우 자동으로 닫힐 시각. 본부에서 연 경우(수동)는 None.</summary>
     [Networked] private TickTimer AutoCloseTimer { get; set; }
+
+    /// <summary>브루투스에게 들이받힌 횟수. 추격이 끊겨도 남는다 — 두 번 맞은 문은 다음에 한 번이면 부서진다.</summary>
+    [Networked, OnChangedRender(nameof(OnBreachChanged))]
+    public byte BreachHits { get; private set; }
+
+    /// <summary>
+    /// 부서졌다(GAME_DESIGN §3.4 Destroyed). 영구 개방이고 본부도 현장도 다시 조작할 수 없다.
+    /// 부서질 때 <see cref="IsOpen"/> 도 함께 켜지므로, 열렸는지만 보는 쪽은 고칠 것이 없다.
+    /// </summary>
+    [Networked, OnChangedRender(nameof(OnBreachChanged))]
+    public NetworkBool IsBroken { get; private set; }
 
     /// <summary>상태가 바뀔 때마다(원격 포함) 호출된다. UI가 구독해 새로고침한다.</summary>
     public event System.Action OnStateChanged;
@@ -112,12 +133,22 @@ public class ControllableWall : NetworkBehaviour
 
     private RequestCooldown _cooldown;
 
+    // 문짝을 미끄러뜨리는 연출. 없으면(튜토리얼의 예전 문) 벽이 켜지고 꺼지기만 한다.
+    private SlidingDoorView _slidingDoor;
+
+    // 브루투스에게 맞아 휘고 부서지는 모습. 없으면(튜토리얼의 예전 문) 부서질 때 문짝이 사라지기만 한다.
+    private DoorBreakView _breakView;
+    private bool _spawnedView;
+
     // 닫혀 있을 때의 문 자리(콜라이더 경계). 열리면 콜라이더가 꺼지므로 미리 잡아 둔다.
     private Bounds _doorwayBounds;
     private bool _hasDoorwayBounds;
 
     private void Awake()
     {
+        _slidingDoor = GetComponent<SlidingDoorView>();
+        _breakView = GetComponent<DoorBreakView>();
+
         // Inspector에 직접 연결하지 않았을 때를 위한 자동 탐색
         if (actualWallRenderers == null || actualWallRenderers.Length == 0)
         {
@@ -135,6 +166,7 @@ public class ControllableWall : NetworkBehaviour
         }
 
         CacheDoorwayBounds();
+        CacheLeafBounds();
     }
 
     private void CacheDoorwayBounds()
@@ -194,14 +226,22 @@ public class ControllableWall : NetworkBehaviour
     /// </summary>
     public bool TryFieldOpen()
     {
-        if (!allowFieldOpen || !IsNetworkReady)
+        if (!IsNetworkReady)
         {
+            return false;
+        }
+
+        // 로컬에서 미리 걸러도 사유는 호스트 거부와 같은 경로(LocalRequestRejected)로 알린다 — 화면 안내가 한 곳에서 나간다.
+        if (!allowFieldOpen)
+        {
+            LocalRequestRejected?.Invoke(this, WallCommand.FieldOpen, RequestVerdict.Disabled);
             return false;
         }
 
         if (!IsUnlocked)
         {
             Debug.Log($"[ControllableWall] {gameObject.name} 잠김 — 접근 거부. 본부에서 해킹으로 해금해야 합니다.");
+            LocalRequestRejected?.Invoke(this, WallCommand.FieldOpen, RequestVerdict.Locked);
             return false;
         }
 
@@ -252,7 +292,7 @@ public class ControllableWall : NetworkBehaviour
             ? HostRequesters.ForField(source, this, _cooldown, tick)
             : HostRequesters.ForTerminal(source, _cooldown, tick);
 
-        RequestVerdict verdict = WallCommandRule.Evaluate(command, IsUnlocked, IsOpen, allowFieldOpen, requester);
+        RequestVerdict verdict = WallCommandRule.Evaluate(command, IsUnlocked, IsOpen, allowFieldOpen, requester, IsBroken);
 
         if (verdict != RequestVerdict.Accepted)
         {
@@ -277,6 +317,13 @@ public class ControllableWall : NetworkBehaviour
                 break;
 
             case WallCommand.RemoteClose:
+                if (IsDoorwayOccupied())
+                {
+                    // 문 자리에 누가 있으면 끼이지 않게 기다렸다가, 비는 대로 닫는다(자동 닫힘과 같은 재시도).
+                    AutoCloseTimer = TickTimer.CreateFromSeconds(Runner, closeRetrySeconds);
+                    break;
+                }
+
                 DoSetOpen(false);
                 break;
         }
@@ -312,7 +359,7 @@ public class ControllableWall : NetworkBehaviour
 
     public override void FixedUpdateNetwork()
     {
-        if (!Object.HasStateAuthority || !IsOpen || !AutoCloseTimer.Expired(Runner))
+        if (!Object.HasStateAuthority || !IsOpen || IsBroken || !AutoCloseTimer.Expired(Runner))
         {
             return;
         }
@@ -335,11 +382,24 @@ public class ControllableWall : NetworkBehaviour
             return false;
         }
 
+        // 죽은 플레이어의 몸은 남아 있어도 자리를 막지 않는다. 막으면 문이 영영 닫히지 않는다.
         for (int i = 0; i < PlayerTarget.AllTargets.Count; i++)
         {
             PlayerTarget target = PlayerTarget.AllTargets[i];
 
-            if (target != null && _doorwayBounds.Contains(target.transform.position))
+            if (target != null && target.IsVisibleOnMap && _doorwayBounds.Contains(target.transform.position))
+            {
+                return true;
+            }
+        }
+
+        // 적이 지나가는 중이면 기다린다. 그 자리에서 닫히면 몸이 문 속에 끼고, 내비 장애물에 갇혀 움직이지 못한다.
+        System.Collections.Generic.IReadOnlyList<Pawntom.Enemy.Authoring.EnemyAgent> enemies =
+            Pawntom.Enemy.Authoring.EnemyAgent.Active;
+
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            if (enemies[i] != null && _doorwayBounds.Contains(enemies[i].transform.position))
             {
                 return true;
             }
@@ -361,12 +421,84 @@ public class ControllableWall : NetworkBehaviour
             ApplyInitialStateFromLevelData();
         }
 
+        EnemyDoorways.Register(this);
         ApplyWallState();
+        _spawnedView = true; // 이제부터의 변화는 눈앞에서 일어난 일이다
     }
 
     public override void Despawned(NetworkRunner runner, bool hasState)
     {
+        EnemyDoorways.Unregister(this);
         _cooldown?.Clear();
+    }
+
+    // ───────── 브루투스 ─────────
+
+    bool IEnemyDoorway.IsPassable
+    {
+        get { return !IsNetworkReady || IsOpen || IsBroken; }
+    }
+
+    Vector3 IEnemyDoorway.Center
+    {
+        get { return _doorwayBounds.center; }
+    }
+
+    Vector3 IEnemyDoorway.Through
+    {
+        get
+        {
+            Transform panel = PanelTransform();
+            Vector3 lossy = panel.lossyScale;
+            return panel.rotation * (lossy.z >= lossy.x ? Vector3.right : Vector3.forward);
+        }
+    }
+
+    float IEnemyDoorway.HalfWidth
+    {
+        get
+        {
+            Vector3 lossy = PanelTransform().lossyScale;
+            return Mathf.Max(lossy.x, lossy.z) * 0.5f;
+        }
+    }
+
+    // 경비견은 열쇠가 있다. 잠긴 문도 열고 지나가지만 해금된 것은 아니라서, 닫히면 다시 잠긴 문이다.
+    void IEnemyDoorway.OpenForEnemy()
+    {
+        if (!IsNetworkReady || !Object.HasStateAuthority || IsOpen || IsBroken)
+        {
+            return;
+        }
+
+        IsOpen = true;
+        AutoCloseTimer = TickTimer.CreateFromSeconds(Runner, enemyOpenSeconds);
+    }
+
+    void IEnemyDoorway.TakeBreachHit()
+    {
+        if (!IsNetworkReady || !Object.HasStateAuthority || IsBroken)
+        {
+            return;
+        }
+
+        BreachHits++;
+
+        if (BreachHits < breachDurability)
+        {
+            return;
+        }
+
+        IsBroken = true;
+        IsOpen = true;
+        AutoCloseTimer = TickTimer.None;
+        Debug.Log($"[ControllableWall] {gameObject.name} 부서짐 — 영구 개방, 본부 조작 불가");
+    }
+
+    private void OnBreachChanged()
+    {
+        ApplyWallState();
+        OnStateChanged?.Invoke();
     }
 
     /// <summary>
@@ -516,6 +648,8 @@ public class ControllableWall : NetworkBehaviour
         if (!ScriptedSessionMode.IsActive || !Object.HasStateAuthority) return;
         IsUnlocked = unlocked;
         IsOpen = open;
+        BreachHits = 0;
+        IsBroken = false;
         AutoCloseTimer = TickTimer.None;
         ApplyWallState();
         OnStateChanged?.Invoke();
@@ -529,7 +663,22 @@ public class ControllableWall : NetworkBehaviour
         // 실제 벽은 색을 바꾸지 않고, 보이기/숨기기만 처리
         bool shouldShowActualWall = !IsOpen;
 
-        if (actualWallRenderers != null)
+        bool wreckShown = ShowBreach();
+
+        if (wreckShown || _leavesHidden)
+        {
+            ShowLeaves(!wreckShown);
+        }
+
+        if (IsBroken)
+        {
+            // 부서진 문짝은 미끄러지지 않는다.
+        }
+        else if (_slidingDoor != null)
+        {
+            _slidingDoor.SetOpen(IsOpen);
+        }
+        else if (actualWallRenderers != null)
         {
             for (int i = 0; i < actualWallRenderers.Length; i++)
             {
@@ -567,19 +716,124 @@ public class ControllableWall : NetworkBehaviour
         if (minimapWallRenderer != null)
         {
             // 잠김 = 빨강, 해금(닫힘) = 파랑, 열림 = 초록 (UI_SPEC 색 의미 규칙)
-            minimapWallRenderer.material.color = !IsUnlocked
-                ? minimapClosedColor
-                : (IsOpen ? minimapOpenColor : minimapUnlockedColor);
+            // 부서진 문은 파랑으로 굳고 X 를 얹는다(GAME_DESIGN §3.4 Destroyed).
+            minimapWallRenderer.material.color = IsBroken ? minimapUnlockedColor : StateColor(IsUnlocked, IsOpen);
 
             ApplyMinimapShape();
         }
 
-        ApplyWorldIndicator(IsUnlocked, IsOpen);
+        ApplyWorldIndicator(IsUnlocked || IsBroken, IsOpen && !IsBroken);
+    }
+
+    private bool _leavesHidden;
+
+    // 맞은 문은 조각난 문짝이 대신 보여 준다. 닫혀 있는 동안과 부서진 뒤에만 그렇다 — 두 번 맞고 살아남은 문이 열리면
+    // 원래 문짝이 미끄러진다. 연출이 없는 문은 부서질 때 그냥 사라진다.
+    private bool ShowBreach()
+    {
+        if (_breakView == null)
+        {
+            return IsBroken;
+        }
+
+        if (IsOpen && !IsBroken)
+        {
+            return _breakView.Show(0, breachDurability, false, Vector3.zero, Vector3.forward, 0f, Color.white, false);
+        }
+
+        // 문틀이 벽에 물려 문짝이 한쪽으로 치우친 문이 있다. 충돌체가 아니라 문짝의 가운데에 맞춘다.
+        Vector3 center = _leafBounds.center;
+        center.y = _leafBounds.min.y;
+        float halfWidth = Mathf.Max(_leafBounds.extents.x, _leafBounds.extents.z);
+        return _breakView.Show(
+            BreachHits, breachDurability, IsBroken, center, BreachDirection(), halfWidth, PanelTint(IsUnlocked), _spawnedView);
+    }
+
+    // 닫혀 있을 때 두 문짝이 차지하는 자리. 열리면 문짝이 옆으로 가므로 미리 잡아 둔다.
+    private Bounds _leafBounds;
+
+    private void CacheLeafBounds()
+    {
+        bool has = false;
+
+        for (int i = 0; actualWallRenderers != null && i < actualWallRenderers.Length; i++)
+        {
+            if (actualWallRenderers[i] == null)
+            {
+                continue;
+            }
+
+            if (has)
+            {
+                _leafBounds.Encapsulate(actualWallRenderers[i].bounds);
+            }
+            else
+            {
+                _leafBounds = actualWallRenderers[i].bounds;
+                has = true;
+            }
+        }
+    }
+
+    // 들이받는 쪽에서 문을 지나는 방향. 가장 가까운 적이 선 쪽의 반대다. 적의 위치는 모든 피어에 복제돼 있다.
+    private Vector3 BreachDirection()
+    {
+        IEnemyDoorway doorway = this;
+        Vector3 through = doorway.Through;
+        System.Collections.Generic.IReadOnlyList<Pawntom.Enemy.Authoring.EnemyAgent> enemies =
+            Pawntom.Enemy.Authoring.EnemyAgent.Active;
+        float nearest = 16f; // 4m 안
+        float side = 1f;
+
+        for (int i = 0; i < enemies.Count; i++)
+        {
+            if (enemies[i] == null)
+            {
+                continue;
+            }
+
+            Vector3 offset = enemies[i].transform.position - doorway.Center;
+            offset.y = 0f;
+
+            if (offset.sqrMagnitude < nearest)
+            {
+                nearest = offset.sqrMagnitude;
+                side = Vector3.Dot(offset, through) > 0f ? -1f : 1f;
+            }
+        }
+
+        return through * side;
+    }
+
+    private void ShowLeaves(bool show)
+    {
+        _leavesHidden = !show;
+
+        if (actualWallRenderers == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < actualWallRenderers.Length; i++)
+        {
+            if (actualWallRenderers[i] != null)
+            {
+                actualWallRenderers[i].enabled = show;
+            }
+        }
     }
 
     private Color StateColor(bool unlocked, bool open)
     {
         return !unlocked ? minimapClosedColor : (open ? minimapOpenColor : minimapUnlockedColor);
+    }
+
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
+    /// <summary>닫힌 문짝에 섞는 상태색.</summary>
+    private Color PanelTint(bool unlocked)
+    {
+        return Color.Lerp(Color.white, StateColor(unlocked, false), worldTintStrength);
     }
 
     private MaterialPropertyBlock _worldBlock;
@@ -600,22 +854,34 @@ public class ControllableWall : NetworkBehaviour
         }
 
         // 1) 닫힌 실제 벽에 상태색을 섞는다. 원래 색(재질)은 건드리지 않고 인스턴스별 값만 바꾼다.
+        //    미닫이문은 열리는 동안에도 문짝이 보이므로 닫혀 있을 때의 색을 유지한다. 열림 표시는 램프와 문턱 띠가 한다.
         if (actualWallRenderers != null && worldTintStrength > 0f)
         {
-            Color tint = Color.Lerp(Color.white, state, worldTintStrength);
+            Color tint = _slidingDoor != null ? PanelTint(unlocked) : Color.Lerp(Color.white, state, worldTintStrength);
 
             for (int i = 0; i < actualWallRenderers.Length; i++)
             {
                 Renderer wallRenderer = actualWallRenderers[i];
 
-                if (wallRenderer == null || wallRenderer.sharedMaterial == null || !wallRenderer.sharedMaterial.HasProperty("_BaseColor"))
+                if (wallRenderer == null)
                 {
                     continue;
                 }
 
-                wallRenderer.GetPropertyBlock(_worldBlock);
-                _worldBlock.SetColor("_BaseColor", tint);
-                wallRenderer.SetPropertyBlock(_worldBlock);
+                // 문짝은 재질이 여러 개(몸판·테두리·손잡이)다. 재질마다 제 색에 곱해야 테두리 색이 흰색으로 덮이지 않는다.
+                Material[] materials = wallRenderer.sharedMaterials;
+
+                for (int m = 0; m < materials.Length; m++)
+                {
+                    if (materials[m] == null || !materials[m].HasProperty(BaseColorId))
+                    {
+                        continue;
+                    }
+
+                    wallRenderer.GetPropertyBlock(_worldBlock, m);
+                    _worldBlock.SetColor(BaseColorId, materials[m].GetColor(BaseColorId) * tint);
+                    wallRenderer.SetPropertyBlock(_worldBlock, m);
+                }
             }
         }
 
@@ -635,6 +901,26 @@ public class ControllableWall : NetworkBehaviour
         }
     }
 
+    /// <summary>
+    /// 문 크기를 재는 기준. 루트가 곧 문짝인 격벽도 있고, 루트는 1m 크기로 두고 자식 문짝(Panel)만 늘린 문도 있다.
+    /// 뒤쪽을 루트로 재면 띠가 1m 짜리로 바닥 밑에 묻혀 보이지 않는다.
+    /// </summary>
+    private Transform PanelTransform()
+    {
+        if (actualWallColliders != null && GetComponent<Collider>() == null)
+        {
+            for (int i = 0; i < actualWallColliders.Length; i++)
+            {
+                if (actualWallColliders[i] != null)
+                {
+                    return actualWallColliders[i].transform;
+                }
+            }
+        }
+
+        return transform;
+    }
+
     // 벽의 자식으로 두지 않는다 — Awake 의 자식 Renderer 자동 탐색에 섞이면 벽이 열릴 때 같이 사라진다.
     private void EnsureIndicators()
     {
@@ -643,13 +929,14 @@ public class ControllableWall : NetworkBehaviour
             return;
         }
 
-        Vector3 lossy = transform.lossyScale;
+        Transform panel = PanelTransform();
+        Vector3 lossy = panel.lossyScale;
         bool alongZ = lossy.z >= lossy.x;
         float length = alongZ ? lossy.z : lossy.x;
         float thickness = alongZ ? lossy.x : lossy.z;
 
         GameObject root = new GameObject("GateIndicators_" + gameObject.name);
-        root.transform.SetPositionAndRotation(transform.position, transform.rotation);
+        root.transform.SetPositionAndRotation(panel.position, panel.rotation);
         _indicatorRoot = root.transform;
 
         // 바닥 문턱 띠: 문이 열려 벽이 사라져도 어디가 격벽인지, 어떤 상태인지 남는다.
@@ -722,7 +1009,7 @@ public class ControllableWall : NetworkBehaviour
             if (meshFilter != null)
             {
                 Mesh previous = _minimapPillMesh;
-                _minimapPillMesh = RoundedShapes.BuildBarMesh(bar.lossyScale, IsUnlocked && IsOpen, 0.25f);
+                _minimapPillMesh = RoundedShapes.BuildBarMesh(bar.lossyScale, IsUnlocked && IsOpen && !IsBroken, 0.25f);
                 meshFilter.sharedMesh = _minimapPillMesh;
 
                 if (previous != null)
@@ -731,7 +1018,7 @@ public class ControllableWall : NetworkBehaviour
                 }
             }
         }
-        else if (IsUnlocked && IsOpen)
+        else if (IsUnlocked && IsOpen && !IsBroken)
         {
             Vector3 scale = _minimapBaseScale;
 
@@ -748,7 +1035,7 @@ public class ControllableWall : NetworkBehaviour
             bar.localScale = scale;
         }
 
-        UpdateLockIcon(!IsUnlocked);
+        UpdateMapIcon(IsBroken ? RoundedShapes.CrossSprite : (IsUnlocked ? null : lockIcon));
     }
 
     private Mesh _minimapPillMesh;
@@ -766,12 +1053,9 @@ public class ControllableWall : NetworkBehaviour
         }
     }
 
-    private void UpdateLockIcon(bool show)
+    private void UpdateMapIcon(Sprite sprite)
     {
-        if (lockIcon == null)
-        {
-            return;
-        }
+        bool show = sprite != null;
 
         if (_lockIconTransform == null)
         {
@@ -786,19 +1070,18 @@ public class ControllableWall : NetworkBehaviour
             icon.layer = minimapWallRenderer.gameObject.layer;
 
             SpriteRenderer spriteRenderer = icon.AddComponent<SpriteRenderer>();
-            spriteRenderer.sprite = lockIcon;
             spriteRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             spriteRenderer.receiveShadows = false;
             spriteRenderer.sortingOrder = 5;
-
-            float spriteWidth = Mathf.Max(0.01f, lockIcon.bounds.size.x);
-            icon.transform.localScale = Vector3.one * (lockIconSize / spriteWidth);
 
             _lockIconTransform = icon.transform;
         }
 
         if (show)
         {
+            _lockIconTransform.GetComponent<SpriteRenderer>().sprite = sprite;
+            _lockIconTransform.localScale = Vector3.one * (lockIconSize / Mathf.Max(0.01f, sprite.bounds.size.x));
+
             Bounds bounds = minimapWallRenderer.bounds;
             _lockIconTransform.position = new Vector3(bounds.center.x, bounds.max.y + 0.05f, bounds.center.z);
             _lockIconTransform.rotation = Quaternion.Euler(90f, 0f, 0f); // 위에서 내려다보는 미니맵 카메라를 향한다

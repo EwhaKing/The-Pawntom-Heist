@@ -139,7 +139,7 @@ namespace Pawntom.TutorialBridge
                 if (row.LeavingCompleted)
                 {
                     row.Accent.color = TutorialTheme.HintDoneColor;
-                    _audio?.PlaySquelch();
+                    _audio?.PlayHintDone();
                 }
             }
 

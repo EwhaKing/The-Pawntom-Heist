@@ -29,6 +29,15 @@ public class VaultPromptUI : MonoBehaviour
     private PlayerInteraction localPlayer;
     private VaultKeyInventoryBridge keyBridge;
 
+    // 금고나 내 플레이어가 아직 없을 때 씬 전체를 훑는 간격(초). 매 프레임 찾으면 할당이 계속 생긴다.
+    private const float SearchIntervalSeconds = 0.5f;
+    private float nextSearchTime;
+
+    // 지금 떠 있는 문구가 어떤 상태로 만들어졌는지. 상태가 그대로면 문구를 새로 조립하지 않는다.
+    private bool isPromptShown;
+    private int shownKeyCount;
+    private bool shownHasKey;
+
     private void Awake()
     {
         if (promptText != null)
@@ -40,16 +49,21 @@ public class VaultPromptUI : MonoBehaviour
         if (promptText == null)
             return;
 
-        // 씬에서 금고 찾기
-        if (targetVault == null)
+        if ((targetVault == null || localPlayer == null) && Time.unscaledTime >= nextSearchTime)
         {
-            targetVault = FindFirstObjectByType<VaultChest>();
-        }
+            nextSearchTime = Time.unscaledTime + SearchIntervalSeconds;
 
-        // 로컬 플레이어 찾기
-        if (localPlayer == null)
-        {
-            FindLocalPlayer();
+            // 씬에서 금고 찾기
+            if (targetVault == null)
+            {
+                targetVault = FindFirstObjectByType<VaultChest>();
+            }
+
+            // 로컬 플레이어 찾기
+            if (localPlayer == null)
+            {
+                FindLocalPlayer();
+            }
         }
 
         if (targetVault == null || localPlayer == null)
@@ -92,7 +106,17 @@ public class VaultPromptUI : MonoBehaviour
         bool hasSelectedKey =
             keyBridge != null && keyBridge.HasSelectedKey;
 
-        // 금고 상태에 맞는 안내 문구 출력
+        // 금고 상태에 맞는 안내 문구 출력(넣은 열쇠 수나 손에 든 것이 바뀌었을 때만)
+        int usedKeyCount = targetVault.UsedKeyCount;
+
+        if (isPromptShown &&
+            usedKeyCount == shownKeyCount &&
+            hasSelectedKey == shownHasKey)
+            return;
+
+        isPromptShown = true;
+        shownKeyCount = usedKeyCount;
+        shownHasKey = hasSelectedKey;
         promptText.text =
             targetVault.GetPrompt(hasSelectedKey);
     }
@@ -142,7 +166,10 @@ public class VaultPromptUI : MonoBehaviour
     /// </summary>
     private void HidePrompt()
     {
-        if (promptText != null)
-            promptText.text = "";
+        if (!isPromptShown)
+            return;
+
+        isPromptShown = false;
+        promptText.text = "";
     }
 }

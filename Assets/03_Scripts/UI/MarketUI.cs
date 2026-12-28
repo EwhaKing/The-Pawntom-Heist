@@ -82,7 +82,8 @@ public class MarketUI : MonoBehaviour
             {
                 Close();
             }
-            else
+            // 본부 단말기처럼 다른 창이 이미 입력을 쥐고 있으면 그 위에 겹쳐 열지 않는다.
+            else if (!GameplayInputBlocker.IsBlocked && !Hacking.HackingManager.AnyHackingActive)
             {
                 OpenForTest();
             }
@@ -274,10 +275,12 @@ public class MarketUI : MonoBehaviour
         if (totalPrice > currentMoney)
         {
             Debug.Log($"[MarketUI] 돈이 부족합니다. Total={totalPrice}, Money={currentMoney}");
+            GameSfx.Play(SfxId.UiError);
             return;
         }
 
         currentMoney -= totalPrice;
+        GameSfx.Play(SfxId.UiBuy);
 
         List<int> purchasedIndexes = new List<int>(selectedSlotIndexes);
 

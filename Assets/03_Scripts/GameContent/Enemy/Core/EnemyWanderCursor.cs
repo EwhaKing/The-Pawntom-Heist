@@ -23,6 +23,13 @@ namespace Pawntom.Enemy.Core
 
         private float _waitTimer;
 
+        // 기준점에 한 번이라도 닿았는가. 닿지 못한 채 막히면 그 주변을 배회 기준으로 쓸 수 없다.
+        private bool _anchorReached;
+
+        // 기준점을 확인한 다음 배회보다 먼저 갈 지점(도망간 방향).
+        private bool _hasQueued;
+        private Vector3 _queued;
+
         /// <param name="provider">배회 지점 제공자. null 이면 배회하지 않는다.</param>
         public EnemyWanderCursor(IEnemyWanderPointProvider provider)
         {
@@ -35,11 +42,70 @@ namespace Pawntom.Enemy.Core
             get { return _anchor; }
         }
 
-        /// <summary>기준점을 옮기고 대기 타이머를 되돌린다. 조사 목표가 바뀔 때마다 부른다.</summary>
+        /// <summary>
+        /// 기준점을 옮기고 대기 타이머를 되돌린다. 조사 목표가 바뀔 때마다 부른다.
+        /// 예약해 둔 다음 지점은 이전 단서의 것이므로 함께 버린다.
+        /// </summary>
         public void SetAnchor(Vector3 anchor)
         {
             _anchor = anchor;
             _waitTimer = 0f;
+            _anchorReached = false;
+            _hasQueued = false;
+        }
+
+        /// <summary>
+        /// 기준점을 확인한 뒤 배회보다 먼저 갈 지점을 예약한다. <see cref="SetAnchor"/> 다음에 부른다.
+        /// 그 지점으로 떠나는 순간 배회 기준점도 그리로 옮겨 간다.
+        /// </summary>
+        public void QueueNext(Vector3 point)
+        {
+            _queued = point;
+            _hasQueued = true;
+        }
+
+        /// <summary>
+        /// 기준점에 닿지 못했으면 <paramref name="position"/> 을 새 기준점으로 삼는다.
+        /// 막혀서 못 간 지점 주변을 계속 고르면 같은 벽에 다시 부딪힌다.
+        /// </summary>
+        public void ReanchorIfUnreached(Vector3 position)
+        {
+            if (_anchorReached)
+            {
+                return;
+            }
+
+            _anchor = position;
+            _anchorReached = true;
+        }
+
+        /// <summary>
+        /// 가던 지점을 포기하고 대기 없이 바로 다음 지점을 고른다. 고르지 못하면 false.
+        /// 예약한 지점이 있으면 그것이 먼저다.
+        /// </summary>
+        public bool TrySkip(float radius, out Vector3 point)
+        {
+            _waitTimer = 0f;
+
+            if (TryTakeQueued(out point))
+            {
+                return true;
+            }
+
+            return _provider != null && _provider.TryGetPoint(_anchor, radius, out point);
+        }
+
+        private bool TryTakeQueued(out Vector3 point)
+        {
+            point = _queued;
+
+            if (!_hasQueued)
+            {
+                return false;
+            }
+
+            SetAnchor(point);
+            return true;
         }
 
         /// <summary>
@@ -59,7 +125,7 @@ namespace Pawntom.Enemy.Core
         {
             point = default(Vector3);
 
-            if (_provider == null)
+            if (_provider == null && !_hasQueued)
             {
                 return false;
             }
@@ -71,15 +137,14 @@ namespace Pawntom.Enemy.Core
                 return false;
             }
 
+            _anchorReached = true;
             _waitTimer += deltaTime;
             if (_waitTimer < intervalSeconds)
             {
                 return false;
             }
 
-            _waitTimer = 0f;
-
-            return _provider.TryGetPoint(_anchor, radius, out point);
+            return TrySkip(radius, out point);
         }
 
         /// <summary>

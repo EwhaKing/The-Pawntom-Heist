@@ -32,49 +32,6 @@ namespace Pawntom.Settings.Tests
         }
 
         [Test]
-        public void AlarmPulse_AtCycleStart_IsMinimum()
-        {
-            Assert.AreEqual(0.62f, StageHudMath.AlarmPulse(0f, 2.4f, 0.62f), 0.001f);
-        }
-
-        [Test]
-        public void AlarmPulse_AtHalfCycle_IsOne()
-        {
-            Assert.AreEqual(1f, StageHudMath.AlarmPulse(1.2f, 2.4f, 0.62f), 0.001f);
-        }
-
-        [Test]
-        public void AlarmPulse_AtFullCycle_ReturnsToMinimum()
-        {
-            Assert.AreEqual(0.62f, StageHudMath.AlarmPulse(2.4f, 2.4f, 0.62f), 0.001f);
-        }
-
-        [Test]
-        public void AlarmPulse_ZeroCycle_IsOne()
-        {
-            Assert.AreEqual(1f, StageHudMath.AlarmPulse(5f, 0f, 0.5f), 0.001f);
-        }
-
-        [TestCase(0f, 0f)]
-        [TestCase(0.5f, 0.5f)]
-        [TestCase(1f, 1f)]
-        [TestCase(3f, 1f)]
-        public void SmoothFade_EndpointsAndMidpoint(float t, float expected)
-        {
-            Assert.AreEqual(expected, StageHudMath.SmoothFade(t), 0.001f);
-        }
-
-        [TestCase(0f, 1f)]
-        [TestCase(0.6f, 0.25f)]
-        [TestCase(1.2f, 0f)]
-        [TestCase(5f, 0f)]
-        [TestCase(-1f, 0f)]
-        public void BurstDecay_FallsFromOneToZero(float elapsed, float expected)
-        {
-            Assert.AreEqual(expected, StageHudMath.BurstDecay(elapsed, 1.2f), 0.001f);
-        }
-
-        [Test]
         public void TimedMessage_BeforeShow_IsHidden()
         {
             Assert.AreEqual(0f, new TimedMessage().Alpha(1f, 0.2f), 0.001f);

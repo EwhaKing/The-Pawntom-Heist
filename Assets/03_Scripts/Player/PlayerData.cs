@@ -38,6 +38,10 @@ public class PlayerData : NetworkBehaviour
     private bool _animationFinished;
     private TickTimer _respawnProtection;
     private InventoryManager _inventory;
+    private PlayerController _playerController;
+
+    /// <summary>같은 아바타의 이동 컴포넌트(Spawned 에서 캐싱). 매 틱 GetComponent 하지 않도록 공개한다.</summary>
+    public PlayerController Controller => _playerController;
     private const float DefaultMaxHealth = 100f;
     private const float DefaultMaxStamina = 100f;
     private const float DefaultStaminaRegenRate = 20f;
@@ -93,6 +97,7 @@ public class PlayerData : NetworkBehaviour
     {
         if (!ActivePlayers.Contains(this)) ActivePlayers.Add(this);
         _inventory = GetComponent<InventoryManager>();
+        _playerController = GetComponent<PlayerController>();
         _animationFinished = false;
         _deathNotified = false;
         _respawnProtection = TickTimer.None;
@@ -142,6 +147,7 @@ public class PlayerData : NetworkBehaviour
         if (_cheatInput != null)
         {
             _cheatInput.CheatCodeEntered += HandleCheatCodeEntered;
+            _cheatInput.VaultKeyCheatPressed += HandleVaultKeyCheatPressed;
         }
     }
 
@@ -153,6 +159,7 @@ public class PlayerData : NetworkBehaviour
         }
 
         _cheatInput.CheatCodeEntered -= HandleCheatCodeEntered;
+        _cheatInput.VaultKeyCheatPressed -= HandleVaultKeyCheatPressed;
         _cheatInput = null;
     }
 
@@ -168,18 +175,51 @@ public class PlayerData : NetworkBehaviour
     [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
     private void RPC_RequestCheatToggle(RpcInfo info = default)
     {
-        if (!Object.HasStateAuthority)
+        if (IsRequestFromOwner(info))
+        {
+            SetCheatEnabled(!CheatEnabled);
+        }
+    }
+
+    // RpcSources.InputAuthority 라 다른 플레이어는 보낼 수 없지만, 호스트 로컬 호출(Source 없음)이 아니면 보낸 사람을 확인한다.
+    private bool IsRequestFromOwner(RpcInfo info)
+    {
+        return Object.HasStateAuthority && (info.Source == PlayerRef.None || info.Source == Object.InputAuthority);
+    }
+
+    private void HandleVaultKeyCheatPressed()
+    {
+        if (Object == null || !Object.IsValid || !Object.HasInputAuthority ||
+            !Pawntom.Player.Core.CheatModifiers.CanSummonVaultKey(CheatEnabled, IsDead))
         {
             return;
         }
 
-        // RpcSources.InputAuthority 라 다른 플레이어는 보낼 수 없지만, 호스트 로컬 호출(Source 없음)이 아니면 보낸 사람을 확인한다.
-        if (info.Source != PlayerRef.None && info.Source != Object.InputAuthority)
+        if (_inventory != null && _inventory.HasEmptySlot())
+        {
+            GameSfx.Play(SfxId.PickupMetal);
+        }
+
+        RPC_RequestVaultKey();
+    }
+
+    /// <summary>입력 권한 → 호스트: 치트 중 금고 열쇠 하나를 가방에 넣어 달라는 요청(K). 치트가 켜져 있는지는 호스트가 다시 확인한다.</summary>
+    [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+    private void RPC_RequestVaultKey(RpcInfo info = default)
+    {
+        if (!IsRequestFromOwner(info) ||
+            !Pawntom.Player.Core.CheatModifiers.CanSummonVaultKey(CheatEnabled, IsDead))
         {
             return;
         }
 
-        SetCheatEnabled(!CheatEnabled);
+        VaultKeyInventoryBridge keys = GetComponent<VaultKeyInventoryBridge>();
+        PlayerInteraction hands = GetComponent<PlayerInteraction>();
+
+        if (keys != null && hands != null)
+        {
+            hands.TryGiveItemOnAuthority(keys.KeyItemId);
+        }
     }
 
     /// <summary>호스트 전용. 켤 때 스태미나를 가득 채우고 탈진을 푼다.</summary>
@@ -206,7 +246,7 @@ public class PlayerData : NetworkBehaviour
     {
         if (Object != null && Object.HasInputAuthority)
         {
-            Debug.Log(CheatEnabled ? "[Cheat] ON — 무적 · 이동 3배 · 스태미나 무한" : "[Cheat] OFF");
+            Debug.Log(CheatEnabled ? "[Cheat] ON — 무적 · 이동 3배 · 스태미나 무한 · K 금고 열쇠" : "[Cheat] OFF");
         }
     }
 
@@ -240,7 +280,9 @@ public class PlayerData : NetworkBehaviour
 
         // 대사·연출로 월드가 멈춰 있는 동안은 접촉 피해 시간도 흐르지 않는다.
         // 스테이지 결과가 정해진 뒤에는 적이 계속 움직여도 물지 않는다(RuleManager.IsStageResultLocked).
-        if (Object.HasStateAuthority && !IsDead && !GameWorldPause.IsPaused && !RuleManager.IsStageResultLocked)
+        // 천장 덕트 안에서는 바닥의 적에게 물리지 않는다(VentTravelRule.IsInsideVent).
+        if (Object.HasStateAuthority && !IsDead && !GameWorldPause.IsPaused && !RuleManager.IsStageResultLocked &&
+            (_playerController == null || !_playerController.IsInsideVent))
         {
             TickEnemyContactDamage();
         }
@@ -248,10 +290,8 @@ public class PlayerData : NetworkBehaviour
 
     // 적 접촉 피해(GAME_DESIGN.md 3.7 "적 AI 충돌로 HP 0 이하"). 적 두뇌는 상태 권한 쪽(호스트)에서만 돌기 때문에
     // 플레이어 상태 권한도 같은 호스트에서 판정한다. 판정 규칙은 EnemyContactDamage(순수 C#).
-    // 위아래로 1m 넘게 떨어져 있으면(상자 위로 피함) 닿지 않은 것으로 본다.
-    private const float EnemyContactVerticalTolerance = 1f;
     private readonly Pawntom.Enemy.Core.EnemyContactDamage _enemyContact =
-        new Pawntom.Enemy.Core.EnemyContactDamage(EnemyContactVerticalTolerance);
+        new Pawntom.Enemy.Core.EnemyContactDamage();
     private readonly System.Collections.Generic.List<Pawntom.Enemy.Core.EnemyAttacker> _attackers =
         new System.Collections.Generic.List<Pawntom.Enemy.Core.EnemyAttacker>(8);
 
@@ -280,8 +320,19 @@ public class PlayerData : NetworkBehaviour
             }
 
             Pawntom.Enemy.Core.EnemyAttackSettings attack = enemy.Settings.Attack;
-            _attackers.Add(new Pawntom.Enemy.Core.EnemyAttacker(
-                enemy.transform.position, attack.Range, attack.Damage, attack.CooldownSeconds));
+            Pawntom.Enemy.Core.EnemyAttacker attacker = new Pawntom.Enemy.Core.EnemyAttacker(
+                enemy.transform.position, attack.Range, attack.Damage, attack.CooldownSeconds, enemy.BodyBelowPivot);
+
+            // 닿는 거리 안의 적만 벽에 막혔는지 본다(레이를 아낀다). 벽 너머의 적은 후보에서 미리 뺀다 —
+            // 남겨 두면 "가장 가까운 한 마리"로 뽑혀 옆에 있는 적까지 물지 못한다.
+            if (!Pawntom.Enemy.Core.EnemyContactDamage.IsWithinReach(attacker, transform.position,
+                    Pawntom.Enemy.Core.EnemyContactDamage.DefaultVerticalTolerance, out _) ||
+                Pawntom.Enemy.Adapters.EnemySightOcclusion.IsBlocked(enemy.transform.position, enemy.EyePosition, transform))
+            {
+                continue;
+            }
+
+            _attackers.Add(attacker);
             _attackerAgents.Add(enemy);
         }
 

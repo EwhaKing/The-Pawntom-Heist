@@ -245,6 +245,7 @@ public class SpawnManager : MonoBehaviour
 
         if (spawnedPlayers.TryGetValue(player, out NetworkObject playerObject))
         {
+            DropBelongings(runner, playerObject);
             runner.Despawn(playerObject);
             spawnedPlayers.Remove(player);
         }
@@ -253,6 +254,19 @@ public class SpawnManager : MonoBehaviour
         _playerSlots.Release(player.PlayerId);
 
         Debug.Log($"[SpawnManager] Player Despawn : {player}");
+    }
+
+    // 나간 사람이 든 캣닢·열쇠가 함께 사라지면 스테이지를 끝낼 수 없다. 지우기 전에 현장에 내려놓는다.
+    // 세션이 끝나는 중이거나 결과가 정해진 뒤에는 새 오브젝트를 만들지 않는다.
+    private static void DropBelongings(NetworkRunner runner, NetworkObject playerObject)
+    {
+        if (playerObject == null || runner.IsShutdown || RuleManager.IsStageResultLocked)
+            return;
+
+        InventoryManager inventory = playerObject.GetComponent<InventoryManager>();
+
+        if (inventory != null)
+            inventory.DropAllOnLeave();
     }
 
     private IReadOnlyList<Transform> ResolvePlayerSpawnPoints(StageSpawnMode mode, StageNetworkState stage)
@@ -590,17 +604,46 @@ public class SpawnManager : MonoBehaviour
             return;
         }
 
-        if (!TryResolveBrutusPose(out Vector3 position, out Quaternion rotation, out string source))
+        if (!TryResolveBrutusPose(out Vector3 position, out Quaternion rotation, out float patrolRadius, out string source))
         {
             Debug.LogError("[SpawnManager] 브루투스 스폰 지점이 없습니다(레벨 데이터 BrutusSpawns·씬 BrutusSpawnMarker 모두 없음).");
             return;
         }
 
-        _brutus = runner.Spawn(_brutusPrefab, position, rotation, null);
+        // 브루투스는 그려 둔 경로가 없다. 레벨 데이터의 광역 순찰 반경을 넘기지 않으면 K-9 이 짖을 때까지 나온 자리에 서 있기만 한다.
+        // 경로와 마찬가지로 호스트에서만 쓰이는 값이라 네트워크로 보내지 않는다.
+        _brutus = runner.Spawn(
+            _brutusPrefab,
+            position,
+            rotation,
+            null,
+            onBeforeSpawned: (networkRunner, networkObject) =>
+            {
+                EnemyAgent agent = networkObject.GetComponentInChildren<EnemyAgent>(true);
+
+                if (agent == null)
+                {
+                    Debug.LogError("[SpawnManager] 브루투스 프리팹에 EnemyAgent 가 없습니다.");
+                    return;
+                }
+
+                // 닫힌 문을 열고(순찰) 부수며(추격) 다닌다. 문이 없는 셈 친 길에서 순찰 지점을 고르므로 먼저 켠다.
+                if (DoorFreeNavMesh.Ensure())
+                {
+                    agent.EnableDoors(DoorFreeNavMesh.Offset);
+                }
+
+                agent.SetPatrolArea(position, patrolRadius);
+            }
+        );
         Debug.Log($"[SpawnManager] Brutus Spawn : {source} {position}");
     }
 
-    private static bool TryResolveBrutusPose(out Vector3 position, out Quaternion rotation, out string source)
+    private static bool TryResolveBrutusPose(
+        out Vector3 position,
+        out Quaternion rotation,
+        out float patrolRadius,
+        out string source)
     {
         // 레벨 데이터 우선(Id 순 첫 항목).
         StageLayout layout = StageNetworkState.CurrentLayout;
@@ -610,6 +653,7 @@ public class SpawnManager : MonoBehaviour
             BrutusSpawn spawn = layout.BrutusSpawns[0];
             position = LevelLayoutData.ToUnity(spawn.Position);
             rotation = Quaternion.Euler(0f, spawn.Yaw, 0f);
+            patrolRadius = spawn.PatrolRadius;
             source = spawn.Id;
             return true;
         }
@@ -620,12 +664,14 @@ public class SpawnManager : MonoBehaviour
         {
             position = marker.transform.position;
             rotation = Quaternion.Euler(0f, LevelLayoutIds.Yaw(marker.transform), 0f);
+            patrolRadius = marker.PatrolRadius;
             source = marker.Id;
             return true;
         }
 
         position = Vector3.zero;
         rotation = Quaternion.identity;
+        patrolRadius = 0f;
         source = null;
         return false;
     }

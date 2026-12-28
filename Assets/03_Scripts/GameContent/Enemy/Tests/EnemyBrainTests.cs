@@ -642,7 +642,7 @@ namespace Pawntom.Enemy.Tests
             rig.Motor.RecordCalls = false;
             EnterChase(rig, new Vector3(2f, 0f, 2f));
 
-            // 시야를 잃고 트래커로 쫓는 경로까지 함께 잰다(TASK-005 요구 3).
+            // 시야를 잃고 트래커로 쫓는 유예 구간까지 함께 잰다. 20틱 x 0.016초 = 0.32초라 유예(1초) 안이다.
             rig.Source.Clear();
             rig.Tracker.Active = true;
             rig.Tracker.TrackedPosition = new Vector3(3f, 0f, 3f);
@@ -748,8 +748,8 @@ namespace Pawntom.Enemy.Tests
         }
 
         [Test]
-        [Description("TASK-005 기준5 - Chase 는 시야가 없어도 소실 제한 시간까지 추적 좌표를 매 틱 따라간다")]
-        public void Chase_WithoutSight_KeepsFollowingTrackedTarget_UntilLoseSightSeconds()
+        [Description("Chase 는 시야를 잃은 직후의 유예 동안만 추적 좌표를 따라가고, 유예가 끝나면 좌표를 더 읽지 않는다")]
+        public void Chase_WithoutSight_FollowsTrackedTarget_OnlyWithinTrackGrace()
         {
             Rig rig = new Rig();
             EnterChase(rig, new Vector3(6f, 0f, 6f));
@@ -758,18 +758,36 @@ namespace Pawntom.Enemy.Tests
             rig.Tracker.Active = true;
 
             int moveCountAfterEnter = rig.Motor.MoveToCount;
+            float slice = rig.Settings.Chase.TrackGraceSeconds * 0.25f;
 
+            // 유예 안(0.25 · 0.5 · 0.75) — 매 틱 실제 좌표를 따라간다. 대상은 제자리에서 멀어지지 않게 둔다.
             for (int i = 1; i <= 3; i++)
             {
                 rig.Tracker.TrackedPosition = new Vector3(6f + i, 0f, 6f);
-                rig.Brain.Tick(1f);
+                rig.Brain.Tick(slice);
 
                 Assert.AreEqual(EnemyState.Chase, rig.Brain.State, "소실 제한 시간 전에는 Chase 를 유지한다");
-                Assert.AreEqual(rig.Tracker.TrackedPosition, rig.Motor.LastDestination, "매 틱 추적 좌표로 갱신되어야 한다");
+                Assert.AreEqual(rig.Tracker.TrackedPosition, rig.Motor.LastDestination, "유예 중에는 추적 좌표로 갱신된다");
                 Assert.AreEqual(rig.Settings.Movement.ChaseSpeed, rig.Motor.LastSpeed, 0.0001f);
             }
 
-            Assert.AreEqual(moveCountAfterEnter + 3, rig.Motor.MoveToCount, "매 틱 이동 명령이 나가야 한다");
+            Assert.AreEqual(moveCountAfterEnter + 3, rig.Motor.MoveToCount, "유예 중에는 매 틱 이동 명령이 나간다");
+
+            // 유예가 끝나는 틱 — 추정 지점을 정한다. 그 뒤로 대상이 어디로 가든 목표는 그대로다.
+            int trackCountInGrace = rig.Tracker.TryTrackCount;
+            rig.Brain.Tick(slice);
+            Vector3 committed = rig.Motor.LastDestination;
+
+            for (int i = 1; i <= 3; i++)
+            {
+                rig.Tracker.TrackedPosition = new Vector3(-20f * i, 0f, -20f);
+                rig.Brain.Tick(1f);
+
+                Assert.AreEqual(EnemyState.Chase, rig.Brain.State, "소실 제한 시간 전에는 Chase 를 유지한다");
+                Assert.AreEqual(committed, rig.Motor.LastDestination, "유예 뒤에는 보지 못한 대상을 따라가면 안 된다");
+            }
+
+            Assert.AreEqual(trackCountInGrace, rig.Tracker.TryTrackCount, "유예 뒤에는 좌표 통로를 읽지도 않는다");
         }
 
         [Test]
@@ -1636,9 +1654,11 @@ namespace Pawntom.Enemy.Tests
             Assert.AreEqual(route[0], rig.Motor.LastDestination);
 
             // 아직 도착하지 않았다 — 여러 틱을 흘려도 명령이 반복되거나 번호가 넘어가지 않는다.
+            // 실제로 걷고 있어야 한다. 제자리면 막힌 것으로 보고 다음 지점으로 넘어간다(EnemyPursuitTests).
             float wait = rig.Settings.Patrol.WaitSeconds;
             for (int i = 0; i < 5; i++)
             {
+                rig.Motor.CurrentPosition += new Vector3(1f, 0f, 0f);
                 rig.Brain.Tick(wait);
             }
 
@@ -1862,6 +1882,19 @@ namespace Pawntom.Enemy.Tests
         public float LastSpeed;
         public bool Arrived;
         public Vector3 CurrentPosition;
+        public Vector3 CurrentForward = Vector3.forward;
+
+        // 감속 정지. 정지 명령의 한 종류라 StopCount 에도 함께 센다.
+        public int SlowToStopCount;
+
+        // 도달 판정. 기본은 어디든 갈 수 있다.
+        public bool Reachable = true;
+        public Vector3 NearestReachable;
+        public int CanReachCount;
+
+        // 벽까지의 한계. 기본은 막히지 않는다.
+        public bool Walled;
+        public Vector3 WallPoint;
 
         // 방향 전환 기록. 회전 결과가 아니라 "언제·무엇을 향해·어떤 속도로" 요청했는지만 본다.
         public int FaceCount;
@@ -1893,6 +1926,24 @@ namespace Pawntom.Enemy.Tests
             StopCount++;
         }
 
+        public void SlowToStop()
+        {
+            StopCount++;
+            SlowToStopCount++;
+        }
+
+        public bool CanReach(Vector3 target, out Vector3 nearest)
+        {
+            CanReachCount++;
+            nearest = Reachable ? target : NearestReachable;
+            return Reachable;
+        }
+
+        public Vector3 LimitToWalkable(Vector3 from, Vector3 to)
+        {
+            return Walled ? WallPoint : to;
+        }
+
         public void SetMotionProfile(float acceleration, float turnSpeedDegrees, bool brakeNearDestination)
         {
             SetMotionProfileCount++;
@@ -1919,9 +1970,22 @@ namespace Pawntom.Enemy.Tests
             get { return Arrived; }
         }
 
+        // 문을 부수는 중인 척. 기본은 문을 다루지 않는 적이다.
+        public bool BusyAtDoor;
+
+        public bool IsBusyAtDoor
+        {
+            get { return BusyAtDoor; }
+        }
+
         public Vector3 Position
         {
             get { return CurrentPosition; }
+        }
+
+        public Vector3 Forward
+        {
+            get { return CurrentForward; }
         }
     }
 

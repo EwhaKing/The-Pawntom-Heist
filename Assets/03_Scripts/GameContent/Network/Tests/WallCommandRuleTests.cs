@@ -24,6 +24,17 @@ namespace Pawntom.Network.Tests
             Assert.AreEqual(expected, WallCommandRule.CheckTransition(command, unlocked, open, fieldAllowed));
         }
 
+        [TestCase(WallCommand.Unlock, false, false)]
+        [TestCase(WallCommand.FieldOpen, true, false)]
+        [TestCase(WallCommand.RemoteOpen, true, false)]
+        [TestCase(WallCommand.RemoteClose, true, true)]
+        public void CheckTransition_BrokenDoor_RefusesEveryCommand(WallCommand command, bool unlocked, bool open)
+        {
+            RequestVerdict verdict = WallCommandRule.CheckTransition(command, unlocked, open, true, true);
+            Assert.AreEqual(RequestVerdict.Destroyed, verdict);
+            Assert.IsNotNull(WallCommandRule.RejectMessage(command, verdict), "왜 안 되는지 알려 줘야 한다");
+        }
+
         [Test]
         public void Evaluate_SecondFieldOpenAfterFirstApplied_AlreadyApplied()
         {
@@ -59,6 +70,36 @@ namespace Pawntom.Network.Tests
         public void IsField_Command_OnlyFieldOpen(WallCommand command, bool expected)
         {
             Assert.AreEqual(expected, WallCommandRule.IsField(command));
+        }
+
+        // 결과가 곧 화면에 보이거나 볼 사람이 없는 거부는 알리지 않는다(연타·중복·요청자 무효·사망).
+        [TestCase(WallCommand.RemoteOpen, RequestVerdict.Accepted)]
+        [TestCase(WallCommand.RemoteOpen, RequestVerdict.CoolingDown)]
+        [TestCase(WallCommand.RemoteClose, RequestVerdict.AlreadyApplied)]
+        [TestCase(WallCommand.FieldOpen, RequestVerdict.RequesterInvalid)]
+        [TestCase(WallCommand.Unlock, RequestVerdict.RequesterDead)]
+        public void RejectMessage_SilentVerdict_Null(WallCommand command, RequestVerdict verdict)
+        {
+            Assert.IsNull(WallCommandRule.RejectMessage(command, verdict));
+        }
+
+        // 플레이어가 행동을 바꿔야 하는 거부는 반드시 이유를 보여 준다.
+        [TestCase(WallCommand.FieldOpen, RequestVerdict.Locked)]
+        [TestCase(WallCommand.RemoteOpen, RequestVerdict.Locked)]
+        [TestCase(WallCommand.FieldOpen, RequestVerdict.OutOfRange)]
+        [TestCase(WallCommand.Unlock, RequestVerdict.NotAtTerminal)]
+        [TestCase(WallCommand.RemoteClose, RequestVerdict.NotAtTerminal)]
+        [TestCase(WallCommand.FieldOpen, RequestVerdict.Disabled)]
+        public void RejectMessage_ActionableVerdict_HasText(WallCommand command, RequestVerdict verdict)
+        {
+            Assert.That(WallCommandRule.RejectMessage(command, verdict), Is.Not.Null.And.Not.Empty);
+        }
+
+        [Test]
+        public void RejectMessage_LockedInField_PointsToTerminalHacking()
+        {
+            // 현장에서 잠긴 격벽을 만난 침투조에게는 "본부에서 해킹"이 다음 행동이다.
+            StringAssert.Contains("해킹", WallCommandRule.RejectMessage(WallCommand.FieldOpen, RequestVerdict.Locked));
         }
     }
 }

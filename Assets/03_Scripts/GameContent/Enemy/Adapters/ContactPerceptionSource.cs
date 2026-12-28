@@ -17,6 +17,7 @@ namespace Pawntom.Enemy.Adapters
         [SerializeField] private Transform _origin;
 
         private Transform _originTransform;
+        private EnemyAgent _agent;
 
         /// <inheritdoc/>
         public override bool TryDetect(out EnemyDetection detection)
@@ -52,7 +53,7 @@ namespace Pawntom.Enemy.Adapters
 
                 Vector3 targetPosition = target.position;
 
-                if (EnemyBlindZone.IsHidden(targetPosition))
+                if (EnemyBlindZone.IsHidden(targetPosition) || EnemySafeZone.Registry.Contains(targetPosition))
                 {
                     continue;
                 }
@@ -60,6 +61,13 @@ namespace Pawntom.Enemy.Adapters
                 float sqrDistance = (targetPosition - origin).sqrMagnitude;
 
                 if (sqrDistance > sqrContact || sqrDistance >= bestSqr)
+                {
+                    continue;
+                }
+
+                // 벽 너머의 대상은 닿은 것이 아니다. 거리 안에 든 대상에만 레이를 쏜다.
+                Vector3 eye = _agent != null ? _agent.EyePosition : origin;
+                if (EnemySightOcclusion.IsBlocked(transform.position, eye, target))
                 {
                     continue;
                 }
@@ -80,6 +88,7 @@ namespace Pawntom.Enemy.Adapters
         private void Awake()
         {
             _originTransform = _origin != null ? _origin : transform;
+            _agent = GetComponent<EnemyAgent>();
         }
 
 #if UNITY_EDITOR

@@ -663,21 +663,4 @@ public class RuleManager : NetworkBehaviour
         bool isLoot = StageLootRule.IsLoot(data.itemType == ItemType.stealable, itemId, exitItemId);
         _settlementItems.Add(new SettlementItem(itemId, data.sellPrice, isLoot));
     }
-
-    /// <summary>
-    /// 새 라운드 시작 시 탈출 규칙 초기화
-    /// </summary>
-    public void ResetEscapeRule()
-    {
-        if (!Object.HasStateAuthority)
-        {
-            return;
-        }
-
-        IsDepartureStarted = false;
-        IsLevelCleared = false;
-        _cooldown?.Clear();
-
-        Debug.Log("[RuleManager] 탈출 규칙 초기화");
-    }
 }

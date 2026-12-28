@@ -32,6 +32,13 @@ namespace Pawntom.Enemy.Authoring
         [Tooltip("이 개체가 걸어갈 경로. 개체마다 서로 다른 경로를 지정한다")]
         [SerializeField] private PatrolRoute _patrolRoute;
 
+        // 문을 열고 부수며 다니는 적(브루투스)이면 문이 없는 내비 표면까지의 거리. 아니면 문은 벽과 같다.
+        private Vector3? _doorFreeOffset;
+        private DoorwayEnemyMotor _doorMotor;
+
+        // 그려 둔 경로 대신 반경으로 받은 순찰 지점(브루투스). 경로가 있으면 경로가 이긴다.
+        private List<Vector3> _areaWaypoints;
+
         [Header("감지 대상")]
         [Tooltip("비워 두면 씬에서 가장 먼저 활성화된 제공자를 쓴다")]
         [SerializeField] private SceneTargetProvider _targetProvider;
@@ -109,8 +116,33 @@ namespace Pawntom.Enemy.Authoring
                 return;
             }
 
+            // 문을 먼저 본다. 이 틱에 문이 열리거나 부서졌으면 두뇌가 바로 이어서 움직인다.
+            if (_doorMotor != null)
+            {
+                _doorMotor.Tick(deltaTime);
+            }
+
             _brain.Tick(deltaTime);
+
+            if (_motor != null)
+            {
+                _motor.EaseIntoDestination();
+            }
         }
+
+        /// <summary>기준점(transform)에서 발까지의 높이(m). 내비메시 위로 띄운 만큼이다.</summary>
+        public float BodyBelowPivot
+        {
+            get { return _navMeshAgent != null ? _navMeshAgent.baseOffset * transform.lossyScale.y : 0f; }
+        }
+
+        /// <summary>눈의 월드 위치. 시야 소스가 없으면 기준점이다. 물기·접촉이 시야와 같은 곳에서 벽을 확인하도록 여기로 모은다.</summary>
+        public Vector3 EyePosition
+        {
+            get { return _sight != null ? _sight.EyePosition : transform.position; }
+        }
+
+        private SightPerceptionSource _sight;
 
         private readonly EnemyStun _stun = new EnemyStun();
 
@@ -183,6 +215,7 @@ namespace Pawntom.Enemy.Authoring
                     }
 
                     _navMeshAgent.Warp(start);
+                    Teleported?.Invoke(transform.rotation);
                 }
             }
 
@@ -195,7 +228,40 @@ namespace Pawntom.Enemy.Authoring
         public void SetPatrolRoute(PatrolRoute route)
         {
             _patrolRoute = route;
+            _areaWaypoints = null;
             ApplyPatrolRoute();
+        }
+
+        /// <summary>
+        /// 그려 둔 경로 없이 center 둘레 radius 안을 넓게 돌게 한다(브루투스, GAME_DESIGN §3.3).
+        /// 걸어갈 수 있는 지점만 골라 한 바퀴 도는 순서로 세우며, 판마다 길이 다르다.
+        /// radius 가 0 이거나 갈 곳이 없으면 제자리를 지킨다. 상태 권한(호스트)에서 스폰할 때 한 번만 부른다.
+        /// </summary>
+        public void SetPatrolArea(Vector3 center, float radius)
+        {
+            _patrolRoute = null;
+            _areaWaypoints = NavMeshPatrolArea.Build(
+                center, radius, new EnemyRandomSequence(Random.Range(1, int.MaxValue)), EnemySafeZone.Registry,
+                _doorFreeOffset.GetValueOrDefault());
+            ApplyPatrolRoute();
+        }
+
+        /// <summary>
+        /// 문을 다루게 한다(브루투스, GAME_DESIGN §3.3). 순찰 중에는 닫힌 문을 열고 지나가고, 추격 중에는 들이받아 부순다.
+        /// 순찰 지점을 정하기 전에 부른다. 상태 권한(호스트)에서만 부른다.
+        /// </summary>
+        /// <param name="doorFreeOffset">문이 없는 내비 표면이 얹혀 있는 자리까지의 거리.</param>
+        public void EnableDoors(Vector3 doorFreeOffset)
+        {
+            _doorFreeOffset = doorFreeOffset;
+            BuildBrain();
+            ApplyPatrolRoute();
+        }
+
+        /// <summary>문을 부수느라 서 있는가. 상태 권한에서만 참이 된다.</summary>
+        public bool IsBreachingDoor
+        {
+            get { return _doorMotor != null && _doorMotor.IsBusyAtDoor; }
         }
 
         /// <summary>
@@ -248,13 +314,25 @@ namespace Pawntom.Enemy.Authoring
                 FillOtherAgentPositions);
             
             motor.SpeedMultiplier = _pendingSpeedMultiplier;
+            motor.SlowDownSeconds = _settings.Movement.SlowDownSeconds;
+            motor.MaxReachHeight = _settings.Movement.ReachHeight;
 
             NavMeshWanderPointProvider wander =
                 new NavMeshWanderPointProvider(_settings.Investigate.WanderSampleDistance);
 
+            IEnemyMotor driver = motor;
+            _doorMotor = null;
+
+            if (_doorFreeOffset.HasValue)
+            {
+                NavMeshDoorRouter router = new NavMeshDoorRouter(
+                    _navMeshAgent, _doorFreeOffset.Value, EnemyDoorways.All, _settings.Movement.ReachHeight);
+                driver = _doorMotor = new DoorwayEnemyMotor(motor, router, _settings.Doors, IsChasing);
+            }
+
             _brain = new EnemyBrain(
                 _settings,
-                motor,
+                driver,
                 _sources,
                 _alertChannel,
                 _targetTracker,
@@ -263,7 +341,14 @@ namespace Pawntom.Enemy.Authoring
 
             // 본부 등 출입 금지 구역. 구역이 하나도 없으면 판정은 늘 false 다.
             _brain.SetSafeZone(EnemySafeZone.Registry);
+
+            // 개체마다 다른 씨앗 — 같은 경로를 도는 개들이 똑같이 멈추고 똑같이 두리번거리지 않게 한다.
+            // 두뇌는 상태 권한 한 곳에서만 돌므로 씨앗을 맞출 필요가 없다.
+            _brain.SetRandom(new EnemyRandomSequence(Random.Range(1, int.MaxValue)));
         }
+
+        /// <summary>걸어서가 아니라 바로 옮겨졌다(새로 바라보는 쪽). 몸을 따로 옮기는 쪽(네트워크 어댑터)이 맞춰 따라간다.</summary>
+        public event System.Action<Quaternion> Teleported;
 
         /// <summary>단계 재시도처럼 외부에서 위치를 복원할 때 추격 기억과 경로도 새로 시작합니다.</summary>
         public void ResetAfterTeleport(Vector3 position, Quaternion rotation)
@@ -279,8 +364,12 @@ namespace Pawntom.Enemy.Authoring
             }
             else transform.position = position;
             transform.rotation = rotation;
+            Teleported?.Invoke(rotation);
             _stun.Clear();
             SetMotionHeld(false);
+
+            // 감속 도중이었다면 가속도가 낮아져 있다. 새 모터가 그 값을 정상값으로 알지 않게 되돌린다.
+            ApplyMovementSettings();
             BuildBrain();
             ApplyPatrolRoute();
         }
@@ -326,7 +415,7 @@ namespace Pawntom.Enemy.Authoring
             }
 
             // 회피 우선순위가 모두 같으면(기본 50) 마주친 두 마리가 서로 양보하지 못해 겹친다.
-            // 개체마다 다른 값을 줘 한쪽이 비켜 가게 한다(낮을수록 우선 — 30~68 사이에서 겹치지 않게 분산).
+            // 개체마다 다른 값을 줘 한쪽이 비켜 가게 한다. 지금 켜져 있는 다른 적들이 쓰지 않는 값을 고른다.
             if (_navMeshAgent == null)
             {
                 _navMeshAgent = GetComponent<NavMeshAgent>();
@@ -334,9 +423,23 @@ namespace Pawntom.Enemy.Authoring
 
             if (_navMeshAgent != null)
             {
-                _navMeshAgent.avoidancePriority = 30 + (ActiveAgents.IndexOf(this) * 13) % 39;
+                UsedPriorities.Clear();
+
+                for (int i = 0; i < ActiveAgents.Count; i++)
+                {
+                    EnemyAgent other = ActiveAgents[i];
+
+                    if (other != null && other != this && other._navMeshAgent != null)
+                    {
+                        UsedPriorities.Add(other._navMeshAgent.avoidancePriority);
+                    }
+                }
+
+                _navMeshAgent.avoidancePriority = EnemyAvoidancePriority.Pick(UsedPriorities);
             }
         }
+
+        private static readonly List<int> UsedPriorities = new List<int>(8);
 
         /// <summary>
         /// 이 좌표가 지금 플레이어(감지 대상)가 서 있는 곳인가. 추격 목적지일 때만 멈춤 거리를 쓰기 위한 판정(할당 없음).
@@ -479,6 +582,11 @@ namespace Pawntom.Enemy.Authoring
             for (int i = 0; i < _sourceBehaviours.Count; i++)
             {
                 _sources.Add(_sourceBehaviours[i]);
+
+                if (_sight == null)
+                {
+                    _sight = _sourceBehaviours[i] as SightPerceptionSource;
+                }
             }
 
             ConfigureSources();
@@ -501,6 +609,11 @@ namespace Pawntom.Enemy.Authoring
             _targetTracker.Configure(_targetProvider);
         }
 
+        private bool IsChasing()
+        {
+            return _brain != null && _brain.State == EnemyState.Chase;
+        }
+
         private void ApplyPatrolRoute()
         {
             if (_brain == null)
@@ -510,7 +623,8 @@ namespace Pawntom.Enemy.Authoring
 
             if (_patrolRoute == null)
             {
-                _brain.SetPatrolRoute(null, false);
+                // 반경으로도 받지 않았으면 null 이고, 두뇌는 제자리를 지킨다.
+                _brain.SetPatrolRoute(_areaWaypoints, true);
                 return;
             }
 

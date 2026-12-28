@@ -20,6 +20,10 @@ public class InventoryManager : NetworkBehaviour
 {
     private PlayerData _playerData;
     private bool IsOwnerDead => _playerData != null && _playerData.IsDead;
+    private PlayerController _playerController;
+
+    /// <summary>천장 덕트 안이라 버릴 수 없다. 덕트에 남은 열쇠는 덕트를 탈 수 있는 캐릭터만 되찾을 수 있다.</summary>
+    private bool IsOwnerInsideVent => _playerController != null && _playerController.IsInsideVent;
 
     public const int MaxSlotCount = 4;
     // 비어있는 슬롯은 0으로 처리
@@ -52,6 +56,7 @@ public class InventoryManager : NetworkBehaviour
     public override void Spawned()
     {
         _playerData = GetComponent<PlayerData>();
+        _playerController = GetComponent<PlayerController>();
         if(!AllInventories.Contains(this))
             AllInventories.Add(this);
 
@@ -137,7 +142,7 @@ public class InventoryManager : NetworkBehaviour
     {
         int slot = SelectedSlotIndex;
 
-        if (slot < 0 || slot >= MaxSlotCount || Slots[slot] == EmptySlot)
+        if (slot < 0 || slot >= MaxSlotCount || Slots[slot] == EmptySlot || IsOwnerInsideVent)
         {
             return;
         }
@@ -204,7 +209,8 @@ public class InventoryManager : NetworkBehaviour
         rotation = Quaternion.identity;
         ItemData data = ItemDatabase.Instance != null ? ItemDatabase.Instance.GetItemData(itemId) : null;
 
-        if (data == null || !data.canDrop || data.modelPrefab == null || data.modelPrefab.GetComponent<NetworkObject>() == null)
+        if (IsOwnerInsideVent || data == null || !data.canDrop || data.modelPrefab == null ||
+            data.modelPrefab.GetComponent<NetworkObject>() == null)
         {
             return false;
         }
@@ -696,7 +702,27 @@ public class InventoryManager : NetworkBehaviour
     public bool TryDropAllOnDeath(Vector3 deathPosition)
     {
         if (!Object.HasStateAuthority || !IsOwnerDead) return false;
+        return DropAllAround(deathPosition);
+    }
 
+    /// <summary>
+    /// 접속을 끊은 플레이어를 지우기 직전에 호스트가 부릅니다. 가진 것을 모두 그 자리에 남겨 캣닢·열쇠가 사라지지 않게 합니다.
+    /// 이미 사망 드롭을 마쳤으면 빈 칸뿐이라 아무 일도 없습니다. 천장 덕트 안이었으면 가장 가까운 그릴 아래 바닥에 둡니다.
+    /// </summary>
+    public void DropAllOnLeave()
+    {
+        if (Object == null || !Object.IsValid || !Object.HasStateAuthority) return;
+
+        Vector3 center = IsOwnerDead ? _playerData.DeathPosition : transform.position;
+        if (IsOwnerInsideVent && VentGrille.TryGetNearestFloor(transform.position, out Vector3 floor)) center = floor;
+
+        if (!DropAllAround(center))
+            Debug.LogError("[InventoryManager] 나간 플레이어의 소지품 일부를 내려놓지 못했습니다.");
+    }
+
+    /// <summary>모든 칸의 아이템을 center 둘레 바닥에 내려놓고 성공한 칸만 비웁니다. 하나라도 실패하면 false.</summary>
+    private bool DropAllAround(Vector3 center)
+    {
         bool completed = true;
         for (int i = 0; i < MaxSlotCount; i++)
         {
@@ -708,14 +734,15 @@ public class InventoryManager : NetworkBehaviour
                 ? data.modelPrefab.GetComponent<NetworkObject>() : null;
             if (prefab == null || prefab.GetComponent<NetworkItem>() == null)
             {
-                Debug.LogError($"[InventoryManager] 사망 드롭 프리팹 누락: ItemId={itemId}. 슬롯을 보존합니다.");
+                Debug.LogError($"[InventoryManager] 드롭 프리팹 누락: ItemId={itemId}. 슬롯을 보존합니다.");
                 completed = false;
                 continue;
             }
 
             float angle = i * Mathf.PI * 2f / MaxSlotCount;
             Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 0.7f;
-            Vector3 position = PlayerDeathPlacement.GroundPoint(deathPosition + offset, transform, out _);
+            Vector3 position = PlayerDeathPlacement.GroundPoint(
+                PlayerDeathPlacement.ScatterPoint(center, offset, transform), transform, out _);
             Quaternion rotation = Quaternion.Euler(0f, i * 90f, 0f);
             float dropScale = PrefabFootprint(prefab.transform).DropScale;
             try

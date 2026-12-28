@@ -21,7 +21,7 @@ namespace Pawntom.TutorialBridge
     /// <item><see cref="TutorialSequencer"/>(순수 C#): 무엇을 언제 말할지.</item>
     /// <item><see cref="TutorialSignalProbe"/>: 게임 상태 → 신호.</item>
     /// <item>뷰(대화창·키 안내·무전 아이콘·캐스팅 바·정산·눈꺼풀): 코드로 만든 UI.</item>
-    /// <item><see cref="TutorialAudio"/>: 합성 효과음.</item>
+    /// <item><see cref="TutorialAudio"/>: 무전·자막·심장 소리.</item>
     /// </list>
     ///
     /// <para>
@@ -544,7 +544,7 @@ namespace Pawntom.TutorialBridge
                 if (!radioCrackle && time >= 2.4f)
                 {
                     radioCrackle = true;
-                    _audio.PlayStatic(false);
+                    _audio.PlayCrackle();
                 }
 
                 // 처음엔 완전 암전, 꺼풀이 움직이기 직전에 암전을 걷어 꺼풀에 넘긴다.
@@ -689,7 +689,7 @@ namespace Pawntom.TutorialBridge
             // 출발 버튼으로 정식 결과 상태가 되면 그 시점에 정산을 띄운다(7-10 경로보다 먼저 올 수 있다).
             if (next == GameState.Result)
             {
-                // 출발 버튼을 누른 순간 사이렌과 붉은 화면을 끈다(서서히 잦아든다).
+                // 출발 버튼을 누른 순간 사이렌과 붉은 조명을 끈다(서서히 잦아든다).
                 TutorialCatnipAlarm alarm = FindFirstObjectByType<TutorialCatnipAlarm>();
 
                 if (alarm != null && alarm.IsRunning)
@@ -739,7 +739,7 @@ namespace Pawntom.TutorialBridge
             // 정산의 검은 바탕이 이어받고, 위에 덮었던 검은 막은 걷는다(같은 프레임이라 깜빡임이 없다).
             _settlement.Open(BuildSettlementEntries());
             _eyelids.SetBlackout(0f);
-            _audio.PlaySquelch();
+            _audio.PlayRadioClose();
 
             yield return new WaitForSecondsRealtime(0.6f);
 
@@ -855,8 +855,7 @@ namespace Pawntom.TutorialBridge
             LockControl(true);
 
             _radio.SetMode(TutorialRadioIndicatorView.Mode.Disabled);
-            _audio.PlaySquelch();
-            _audio.PlayStatic(true);
+            _audio.PlayRadioClose();
             _hints.HideAll();
 
             yield return new WaitForSecondsRealtime(1.4f);
@@ -944,7 +943,7 @@ namespace Pawntom.TutorialBridge
             _missionComplete = overlay.gameObject.AddComponent<TutorialMissionCompleteView>();
             _missionComplete.Build(_factory, overlay,
                 letter => _audio?.PlayBlip(Pawntom.Tutorial.Core.TutorialSpeaker.Command),
-                () => _audio?.PlaySquelch());
+                () => _audio?.PlayMissionDone());
 
             _terminalGuide = overlay.gameObject.AddComponent<TutorialTerminalGuideView>();
             _terminalGuide.Build(_factory, overlay);

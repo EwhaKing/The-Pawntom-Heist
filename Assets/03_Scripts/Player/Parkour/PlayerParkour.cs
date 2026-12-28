@@ -152,7 +152,8 @@ public class PlayerParkour : NetworkBehaviour
 
     /// <summary>옆벽 달리기 중 벽이 있는 쪽. +1 = 오른쪽, -1 = 왼쪽, 0 = 옆벽을 타고 있지 않음. 연출(<see cref="WallRunTiltView"/>)용.</summary>
     public float WallRunSide => Mode != ParkourMode.WallRun ? 0f : (Vector3.Dot(transform.right, WallNormal) < 0f ? 1f : -1f);
-    [Networked] private Vector3 WallNormal { get; set; }
+    /// <summary>매달린 벽에서 바깥을 향하는 수평 방향. 벽에 붙어 있는 동안에만 뜻이 있다.</summary>
+    [Networked] public Vector3 WallNormal { get; private set; }
     [Networked] private NetworkBool MoveLatched { get; set; } // true = 붙을 때 누르고 있던 이동 입력을 아직 떼지 않았다
     [Networked] private Vector3 BarCenter { get; set; }
     [Networked] private Vector3 BarAxis { get; set; }
@@ -236,6 +237,31 @@ public class PlayerParkour : NetworkBehaviour
             case ParkourMode.WallRun: TickWallRun(jumpPressed, move); break;
         }
 
+        return true;
+    }
+
+    /// <summary>지금 벽을 붙잡을 힘이 있는가(스태미나·사망·씬 스위치).</summary>
+    public bool CanCling
+    {
+        get { return ParkourRules.IsEnabled && CanHold(); }
+    }
+
+    /// <summary>
+    /// 이미 벽 앞에 와 있는 몸을 벽에 붙인다(환풍구 아래). 붙잡을 힘이 없으면 붙지 않고 그대로 떨어진다.
+    /// </summary>
+    /// <param name="normal">벽에서 바깥을 향하는 수평 방향.</param>
+    /// <param name="latchMove">true 면 누르고 있던 이동 키를 한 번 떼야 움직인다.</param>
+    public bool ClingTo(Vector3 normal, bool latchMove)
+    {
+        if (!CanCling)
+        {
+            return false;
+        }
+
+        WallNormal = Flat(normal);
+        MoveLatched = latchMove;
+        Enter(ParkourMode.WallCling);
+        _ncc.Velocity = Vector3.zero;
         return true;
     }
 
@@ -373,12 +399,16 @@ public class PlayerParkour : NetworkBehaviour
 
         if (MoveLatched)
         {
-            if (move.sqrMagnitude < MoveReleaseThreshold * MoveReleaseThreshold)
+            // 잠그는 까닭은 붙으려고 누른 W 가 그대로 오르기가 되기 때문이다. 내려가려는 S 는 잠그지 않는다 —
+            // 막으면 S 를 누른 채 환풍구에서 나온 플레이어가 바닥에 닿을 때까지 몇 초를 벽에 걸려 있는다.
+            if (move.sqrMagnitude < MoveReleaseThreshold * MoveReleaseThreshold || move.y < -MoveReleaseThreshold)
             {
                 MoveLatched = false;
             }
-
-            move = Vector2.zero;
+            else
+            {
+                move = Vector2.zero;
+            }
         }
 
         Vector3 before = transform.position;
@@ -810,13 +840,14 @@ public class PlayerParkour : NetworkBehaviour
         return found;
     }
 
-    /// <summary>나·다른 플레이어·적·굴러다니는 물체·철봉은 붙는 벽이 아니다.</summary>
+    /// <summary>나·다른 플레이어·적·굴러다니는 물체·철봉·환풍구 덕트는 붙는 벽이 아니다(덕트 아래 벽은 탈 수 있다).</summary>
     private bool IsValidSurface(Collider collider, Rigidbody body)
     {
         if (collider.transform.IsChildOf(transform) ||
             collider.GetComponentInParent<PlayerController>() != null ||
             collider.GetComponentInParent<EnemyAgent>() != null ||
-            collider.GetComponentInParent<ParkourBar>() != null)
+            collider.GetComponentInParent<ParkourBar>() != null ||
+            collider.GetComponentInParent<VentDuct>() != null)
         {
             return false;
         }

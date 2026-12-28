@@ -142,6 +142,61 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
     /// <summary>이 버튼이 조작하는 실제 격벽.</summary>
     public ControllableWall TargetWall => targetWall;
 
+    /// <summary>
+    /// 조작 대상 격벽을 바꾼다. 씬에 손으로 놓은 버튼이 없는 격벽에 <see cref="TerminalMapView"/> 가 버튼을 만들어 붙일 때 쓴다.
+    /// 켜져 있으면 상태 구독도 옮긴다.
+    /// </summary>
+    public void Bind(ControllableWall wall)
+    {
+        if (targetWall == wall)
+        {
+            return;
+        }
+
+        bool subscribed = isActiveAndEnabled;
+
+        if (subscribed && targetWall != null)
+        {
+            targetWall.OnStateChanged -= RefreshUI;
+        }
+
+        targetWall = wall;
+        lastClickTime = 0f;
+        _unlockPendingUntil = 0f;
+        _doorSidesReady = false; // 가림막 판정도 새 격벽 위치로 다시 한다
+
+        if (subscribed && targetWall != null)
+        {
+            targetWall.OnStateChanged += RefreshUI;
+        }
+
+        RefreshUI();
+    }
+
+    /// <summary>
+    /// 다른 버튼의 설정(해킹·색·모양·아이콘)을 그대로 가져온다. 대상 격벽과 Image 는 가져오지 않는다.
+    /// Awake 전에(꺼진 상태에서) 불러야 둥근 모양·자물쇠가 이 설정으로 만들어진다.
+    /// </summary>
+    public void CopySettingsFrom(WallControlButtonUI source)
+    {
+        if (source == null)
+        {
+            return;
+        }
+
+        hackingManager = source.hackingManager;
+        hackingLevel = source.hackingLevel;
+        doubleClickInterval = source.doubleClickInterval;
+        openColor = source.openColor;
+        hackingLockedColor = source.hackingLockedColor;
+        unlockedColor = source.unlockedColor;
+        openEndFraction = source.openEndFraction;
+        openGapAlpha = source.openGapAlpha;
+        roundedStyle = source.roundedStyle;
+        lockIcon = source.lockIcon;
+        lockIconSize = source.lockIconSize;
+    }
+
     // ── 지도 가림막(MapHiddenSpace): 안 열린 곳의 격벽은 숨기고 조작을 막는다.
     private CanvasGroup _mapHideGroup;
     private bool _hiddenByMap;
@@ -234,9 +289,27 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
 
         if (isHacking)
         {
-            Debug.Log("[WallControlButtonUI] 이미 해킹 진행 중입니다.");
+            // 해킹 매니저가 결과 콜백 없이 상태를 정리한 경우(강제 초기화 등) 이 버튼이 영영 잠기지 않게 푼다.
+            if (hackingManager != null && !hackingManager.IsHackingActive)
+            {
+                isHacking = false;
+            }
+            else
+            {
+                Debug.Log("[WallControlButtonUI] 이미 해킹 진행 중입니다.");
+                return;
+            }
+        }
+
+        if (targetWall.IsBroken)
+        {
+            InteractPrompt.Flash(
+                Pawntom.Network.WallCommandRule.RejectMessage(
+                    Pawntom.Network.WallCommand.RemoteClose, Pawntom.Network.RequestVerdict.Destroyed),
+                InteractPrompt.WarningColor);
             return;
         }
+
         if (IsHiddenByMap)
         {
             Debug.Log("[WallControlButtonUI] 아직 열리지 않은 구역의 격벽입니다.");
@@ -261,8 +334,8 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
 
         if (currentTime - lastClickTime <= doubleClickInterval)
         {
+            // 요청일 뿐이다 — 색은 상태가 돌아와 OnStateChanged 가 올 때 바뀐다.
             targetWall.ToggleWall();
-            RefreshUI();
             lastClickTime = 0f;
         }
         else
@@ -288,13 +361,25 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
             return;
         }
 
-        isHacking = true;
+        // 다른 격벽(또는 다른 장치)의 해킹이 이미 떠 있으면 팝업이 열리지 않고 결과 콜백도 오지 않는다.
+        // 그때 isHacking 을 세워 두면 이 버튼이 "해킹 진행 중"에 갇혀 다시는 조작되지 않는다 — 열린 경우에만 세운다.
+        if (hackingManager.IsHackingActive)
+        {
+            Debug.Log("[WallControlButtonUI] 다른 해킹이 진행 중입니다. 끝난 뒤 다시 시도하세요.");
+            return;
+        }
 
         Debug.Log("[WallControlButtonUI] 미해금 격벽입니다. 해킹 미니게임 시작");
 
         HackRequested?.Invoke(targetWall);
 
-        hackingManager.OpenHackingPopup(hackingLevel, OnHackingFinished);
+        isHacking = true;
+
+        if (!hackingManager.TryOpenHackingPopup(hackingLevel, OnHackingFinished))
+        {
+            isHacking = false;
+            Debug.LogWarning("[WallControlButtonUI] 해킹 미니게임을 열지 못했습니다.");
+        }
     }
 
     /// <summary>
@@ -344,6 +429,16 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
             return;
         }
 
+        ShowCross(targetWall.IsBroken);
+
+        if (targetWall.IsBroken)
+        {
+            // 브루투스가 부순 격벽: 파랑으로 굳고 X 를 얹는다. 더는 조작할 수 없다(GAME_DESIGN §3.4).
+            wallImage.color = unlockedColor;
+            SetOverlays(false, false);
+            return;
+        }
+
         if (!targetWall.IsUnlocked)
         {
             wallImage.color = hackingLockedColor;
@@ -372,6 +467,32 @@ public class WallControlButtonUI : MonoBehaviour, IPointerClickHandler
         // 해금된 격벽은 닫혀 있어도 파랑이다(잠김만 빨강, 열림만 초록).
         wallImage.color = unlockedColor;
         SetOverlays(false, false);
+    }
+
+    private Image _crossImage;
+
+    private void ShowCross(bool show)
+    {
+        if (_crossImage == null)
+        {
+            if (!show)
+            {
+                return;
+            }
+
+            GameObject cross = new GameObject("BrokenCross", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            cross.layer = wallImage.gameObject.layer;
+
+            RectTransform rect = (RectTransform)cross.transform;
+            rect.SetParent(wallImage.rectTransform, false);
+            rect.sizeDelta = new Vector2(lockIconSize, lockIconSize);
+
+            _crossImage = cross.GetComponent<Image>();
+            _crossImage.sprite = RoundedShapes.CrossSprite;
+            _crossImage.raycastTarget = false;
+        }
+
+        _crossImage.gameObject.SetActive(show);
     }
 
     private void SetOverlays(bool showOpenBar, bool showLock)

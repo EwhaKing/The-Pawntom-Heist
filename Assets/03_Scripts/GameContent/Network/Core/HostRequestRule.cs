@@ -34,6 +34,9 @@ namespace Pawntom.Network
 
         /// <summary>대상이 속한 구역이 아직 발견되지 않았다.</summary>
         AreaUndiscovered = 9,
+
+        /// <summary>대상이 부서져 더는 조작할 수 없다(브루투스가 부순 격벽).</summary>
+        Destroyed = 10,
     }
 
     /// <summary>요청자에 대해 상태 권한이 직접 확인한 사실. 클라이언트가 보낸 값이 아니다.</summary>

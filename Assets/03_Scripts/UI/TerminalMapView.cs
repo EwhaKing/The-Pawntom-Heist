@@ -31,6 +31,11 @@ public sealed class TerminalMapView : MonoBehaviour
     private GameObject _uiRoot;
     private float _yaw;
     private bool _placeWallButtons;
+    private Transform _wallButtonParent;
+    private readonly System.Collections.Generic.HashSet<ControllableWall> _wallsWithButton =
+        new System.Collections.Generic.HashSet<ControllableWall>();
+    private readonly System.Collections.Generic.HashSet<ControllableWall> _warnedNoSpan =
+        new System.Collections.Generic.HashSet<ControllableWall>();
 
     private Bounds _mapBounds;
     private bool _hasMapBounds;
@@ -38,7 +43,9 @@ public sealed class TerminalMapView : MonoBehaviour
     private Vector2 _fittedSize;
 
     /// <param name="yaw">지도 회전(도). 0 = 화면 위쪽이 월드 +Z(북쪽), 90 = 화면 위쪽이 월드 +X.</param>
-    public static TerminalMapView Attach(Camera camera, RectTransform mapRect, GameObject uiRoot, float yaw, bool placeWallButtons)
+    /// <param name="wallButtonParent">손으로 놓은 격벽 버튼이 하나도 없을 때 새 버튼을 둘 곳(격벽 탭 레이어). 비우면 만들지 않는다.</param>
+    public static TerminalMapView Attach(Camera camera, RectTransform mapRect, GameObject uiRoot, float yaw, bool placeWallButtons,
+        Transform wallButtonParent = null)
     {
         if (camera == null || mapRect == null)
         {
@@ -57,10 +64,28 @@ public sealed class TerminalMapView : MonoBehaviour
         view._uiRoot = uiRoot != null ? uiRoot : mapRect.gameObject;
         view._yaw = yaw;
         view._placeWallButtons = placeWallButtons;
+        view._wallButtonParent = wallButtonParent;
 
         // 지도가 아직 꺼져 있어도 지금 맞춘다 — 점 버튼 레이어가 먼저 만들어져도 맞춘 카메라를 쓰게.
         view.Refresh();
         return view;
+    }
+
+    /// <summary>
+    /// 버튼이 없는 격벽에 버튼을 만들고 모든 격벽 버튼을 다시 놓는다. 격벽 탭을 열 때 부른다 —
+    /// 네트워크 스폰 뒤에야 켜지는 격벽도 이때는 잡힌다. 이미 버튼이 있는 격벽은 건드리지 않는다.
+    /// </summary>
+    public void SyncWallButtons()
+    {
+        if (!_placeWallButtons || _camera == null || _mapRect == null || !_hasMapBounds)
+        {
+            return;
+        }
+
+        if (EnsureWallButtons())
+        {
+            PlaceWallButtons();
+        }
     }
 
     private void OnEnable()
@@ -99,6 +124,7 @@ public sealed class TerminalMapView : MonoBehaviour
 
         if (_placeWallButtons)
         {
+            EnsureWallButtons();
             PlaceWallButtons();
         }
 
@@ -216,6 +242,105 @@ public sealed class TerminalMapView : MonoBehaviour
     }
 
     // ───────────── 격벽 버튼
+
+    /// <summary>
+    /// 씬에 있는 격벽 중 연결된 버튼이 없는 것마다 버튼을 만든다. 손으로 놓은 버튼 하나를 본으로 삼아
+    /// 같은 부모·크기·설정으로 만들고, 위치는 <see cref="PlaceWallButtons"/> 가 격벽에 맞춘다.
+    /// 지도에 놓을 수 없는 격벽(문짝 BoxCollider 없음)은 건너뛴다. 새로 만든 버튼이 있으면 true.
+    /// </summary>
+    private bool EnsureWallButtons()
+    {
+        WallControlButtonUI[] buttons = _uiRoot.GetComponentsInChildren<WallControlButtonUI>(true);
+        WallControlButtonUI template = null;
+        _wallsWithButton.Clear();
+
+        for (int i = 0; i < buttons.Length; i++)
+        {
+            WallControlButtonUI button = buttons[i];
+
+            if (button.TargetWall != null)
+            {
+                _wallsWithButton.Add(button.TargetWall);
+            }
+
+            if (template == null && button.transform.parent != null)
+            {
+                template = button;
+            }
+        }
+
+        Transform parent = template != null ? template.transform.parent : _wallButtonParent;
+
+        if (parent == null)
+        {
+            return false;
+        }
+
+        // 꺼진 격벽은 조작할 수 없으므로 뺀다. 스폰 뒤에 켜지는 격벽은 격벽 탭을 열 때(SyncWallButtons) 다시 본다.
+        ControllableWall[] walls = FindObjectsByType<ControllableWall>(FindObjectsInactive.Exclude, FindObjectsSortMode.InstanceID);
+        bool created = false;
+
+        for (int i = 0; i < walls.Length; i++)
+        {
+            ControllableWall wall = walls[i];
+
+            if (_wallsWithButton.Contains(wall))
+            {
+                continue;
+            }
+
+            if (!TryGetDoorSpan(wall, out _, out _))
+            {
+                if (_warnedNoSpan.Add(wall))
+                {
+                    Debug.LogWarning($"[TerminalMapView] 격벽 '{wall.name}' 에 문짝 BoxCollider 가 없어 단말기 지도에 버튼을 만들지 않습니다.", wall);
+                }
+
+                continue;
+            }
+
+            CreateWallButton(wall, template, parent);
+            _wallsWithButton.Add(wall);
+            created = true;
+        }
+
+        return created;
+    }
+
+    private static void CreateWallButton(ControllableWall wall, WallControlButtonUI template, Transform parent)
+    {
+        GameObject go = new GameObject("WallButton_Auto_" + wall.name, typeof(RectTransform));
+        go.SetActive(false); // 설정을 다 넣은 뒤 켜야 Awake 가 그 설정(둥근 모양·자물쇠)으로 돈다
+        go.layer = parent.gameObject.layer;
+
+        RectTransform rect = (RectTransform)go.transform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+
+        if (template != null)
+        {
+            RectTransform templateRect = (RectTransform)template.transform;
+            go.layer = template.gameObject.layer;
+            rect.localScale = templateRect.localScale;
+            rect.sizeDelta = templateRect.rect.size; // 두께(짧은 변)를 본과 맞춘다
+            rect.SetSiblingIndex(templateRect.GetSiblingIndex()); // 다른 지도 요소와의 앞뒤 순서를 본과 같게
+        }
+        else
+        {
+            rect.sizeDelta = new Vector2(DefaultWallThickness * 3f, DefaultWallThickness);
+        }
+
+        UnityEngine.UI.Image image = go.AddComponent<UnityEngine.UI.Image>();
+        image.raycastTarget = true;
+
+        WallControlButtonUI button = go.AddComponent<WallControlButtonUI>();
+        button.CopySettingsFrom(template);
+        button.Bind(wall);
+
+        go.SetActive(true);
+    }
 
     private void PlaceWallButtons()
     {

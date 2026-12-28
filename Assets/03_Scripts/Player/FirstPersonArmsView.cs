@@ -10,6 +10,9 @@ using UnityEngine.Rendering.Universal;
 /// 대기·걷기·달리기·점프·착지·시점 회전에 맞춰 흔들고, E 상호작용 때 "톡" 뻗는다.
 /// 리썰컴퍼니처럼 핫바에서 고른 아이템을 손에 들고, 주울 때는 아이템이 손으로 끌려오고 버릴 때는 손에서 바닥으로 내려놓는다.
 /// <para>
+/// 벽을 탈 때만 왼팔을 함께 꺼내 두 손으로 번갈아 벽을 짚는다(<see cref="WallClimbArmMotion"/>). 그동안 손에 든 물건은 감춘다.
+/// </para>
+/// <para>
 /// 렌더링: 팔·손에 든 물건은 전용 레이어에 두고 오버레이 카메라로 그린다 — 벽에 붙어도 팔이 벽을 뚫지 않고,
 /// 본 카메라의 near clip(0.3m)에 잘리지 않는다. 동작 계산은 <see cref="FirstPersonArmMotion"/>(순수 C#).
 /// </para>
@@ -50,6 +53,12 @@ public class FirstPersonArmsView : MonoBehaviour
     [Tooltip("손에 든 물건의 가장 긴 변 길이(m, 팔 크기 배율 적용 전)")]
     [SerializeField, Min(0.02f)] private float holdSize = 0.065f;
 
+    [Tooltip("키가 큰 물건(캣닢·열쇠·항아리)을 아래에서 이만큼 되는 곳을 쥔다(높이에 대한 비율). 가운데를 쥐면 절반이 주먹에 가린다")]
+    [SerializeField, Range(0f, 0.5f)] private float tallGrip = 0.12f;
+
+    [Tooltip("물건을 똑바로 세우고 앞면이 나를 보게 돌리는 각도(도). 팔이 비스듬해서 그냥 쥐면 물건도 옆으로 눕고 그림은 뒷면이 보인다")]
+    [SerializeField] private Vector3 heldTurn = new Vector3(334f, 186f, 331f);
+
     [Header("줍기·버리기 연출")]
     [Tooltip("주울 때 아이템이 손까지 날아오는 시간(초)")]
     [SerializeField, Min(0.02f)] private float pickupFlySeconds = 0.16f;
@@ -60,10 +69,14 @@ public class FirstPersonArmsView : MonoBehaviour
     [Header("동작")]
     [SerializeField] private FirstPersonArmSettings motion = new FirstPersonArmSettings();
 
+    [Tooltip("벽을 짚고 오를 때의 두 팔")]
+    [SerializeField] private WallClimbArmSettings climb = new WallClimbArmSettings();
+
     private NetworkObject _networkObject;
     private NetworkCharacterController _controller;
     private PlayerController _player;
     private PlayerData _playerData;
+    private PlayerParkour _parkour;
     private InventoryManager _inventory;
 
     private bool _built;
@@ -75,6 +88,17 @@ public class FirstPersonArmsView : MonoBehaviour
     private Transform _arm;
     private Transform _hold;
     private FirstPersonArmMotion _motion;
+
+    // 벽 짚기
+    private Transform _leftPivot;
+    private WallClimbArmMotion _climbMotion;
+    private Quaternion _climbFacing = Quaternion.identity;
+
+    // 왼팔이 화면 아래에서 올라오는 자리(m).
+    private const float LeftArmHiddenDrop = 0.3f;
+
+    // 이보다 벽을 등지면(시선과 벽 방향의 내적) 손을 내린다.
+    private const float ClimbFacingDot = 0.2f;
 
     private float _lastYaw;
     private float _lastPitch;
@@ -142,7 +166,9 @@ public class FirstPersonArmsView : MonoBehaviour
         _player = GetComponent<PlayerController>();
         _playerData = GetComponent<PlayerData>();
         _inventory = GetComponent<InventoryManager>();
+        _parkour = GetComponent<PlayerParkour>();
         _motion = new FirstPersonArmMotion(motion);
+        _climbMotion = new WallClimbArmMotion(climb);
     }
 
     private void OnDestroy()
@@ -205,6 +231,7 @@ public class FirstPersonArmsView : MonoBehaviour
 
         float dt = Time.deltaTime;
         _motion.Tick(BuildInput(dt));
+        TickClimb(dt);
         ApplyPose();
         UpdateHeldItem();
         UpdateFlight(dt);
@@ -302,10 +329,12 @@ public class FirstPersonArmsView : MonoBehaviour
         _pivot.SetParent(_rig, false);
 
         // 팔 크기는 그릇이 맡는다. 모델 루트의 자체 변환(FBX 단위 변환: 배율 100·회전)은 그대로 둬야 한다.
-        _arm = new GameObject("Arm").transform;
-        _arm.SetParent(_pivot, false);
-        _arm.localScale = Vector3.one * armScale;
-        Instantiate(armPrefab, _arm);
+        _arm = CreateArm(_pivot, armScale);
+
+        // 왼팔은 오른팔 모델을 좌우로 뒤집은 것. 벽을 탈 때만 켠다.
+        _leftPivot = new GameObject("LeftShoulderPivot").transform;
+        _leftPivot.SetParent(_rig, false);
+        CreateArm(_leftPivot, -armScale);
 
         _hold = new GameObject("HoldPoint").transform;
         _hold.SetParent(_arm, false);
@@ -313,6 +342,7 @@ public class FirstPersonArmsView : MonoBehaviour
         _hold.localRotation = Quaternion.Euler(holdRotation);
 
         PrepareRenderers(_rig.gameObject);
+        _leftPivot.gameObject.SetActive(false);
         BuildOverlayCamera();
         HideLegacyHands();
 
@@ -328,6 +358,15 @@ public class FirstPersonArmsView : MonoBehaviour
 
         _built = true;
         ApplyPose();
+    }
+
+    private Transform CreateArm(Transform pivot, float scaleX)
+    {
+        Transform arm = new GameObject("Arm").transform;
+        arm.SetParent(pivot, false);
+        arm.localScale = new Vector3(scaleX, armScale, armScale);
+        Instantiate(armPrefab, arm);
+        return arm;
     }
 
     private void BuildOverlayCamera()
@@ -415,8 +454,75 @@ public class FirstPersonArmsView : MonoBehaviour
 
     private void ApplyPose()
     {
-        _pivot.localPosition = shoulderPosition + _motion.PositionOffset;
-        _pivot.localRotation = Quaternion.Euler(armRotation) * Quaternion.Euler(_motion.RotationOffset);
+        Vector3 position = shoulderPosition + _motion.PositionOffset;
+        Quaternion rotation = Quaternion.Euler(armRotation) * Quaternion.Euler(_motion.RotationOffset);
+        float weight = _climbMotion.Weight;
+        bool climbing = weight > 0f;
+
+        if (_leftPivot.gameObject.activeSelf != climbing)
+        {
+            _leftPivot.gameObject.SetActive(climbing);
+        }
+
+        if (climbing)
+        {
+            Vector3 leftPosition = new Vector3(-shoulderPosition.x, shoulderPosition.y - LeftArmHiddenDrop, shoulderPosition.z);
+            Quaternion leftRotation = Quaternion.Euler(armRotation.x, -armRotation.y, -armRotation.z);
+            BlendClimbPose(_climbMotion.GetHand(false), weight, ref leftPosition, ref leftRotation);
+            _leftPivot.localPosition = leftPosition;
+            _leftPivot.localRotation = leftRotation;
+            BlendClimbPose(_climbMotion.GetHand(true), weight, ref position, ref rotation);
+        }
+
+        _pivot.localPosition = position;
+        _pivot.localRotation = rotation;
+    }
+
+    // ───────────── 벽 짚기 ─────────────
+
+    private void TickClimb(float dt)
+    {
+        bool clinging = _parkour != null && _parkour.Object != null && _parkour.Object.IsValid &&
+                        _parkour.Mode == ParkourMode.WallCling;
+        bool climbing = clinging || (_player != null && _player.IsVentRiding);
+        float speed = 0f;
+
+        if (climbing)
+        {
+            Vector3 look = _mainCamera.transform.forward;
+            Vector3 toWall = clinging ? -_parkour.WallNormal : _player.transform.forward;
+            look.y = 0f;
+            toWall.y = 0f;
+
+            if (toWall.sqrMagnitude < 0.0001f || Vector3.Dot(look.normalized, toWall.normalized) < ClimbFacingDot)
+            {
+                climbing = false;
+            }
+            else
+            {
+                _climbFacing = Quaternion.LookRotation(toWall, Vector3.up);
+                Vector3 velocity = _controller != null && _controller.Object != null && _controller.Object.IsValid
+                    ? _controller.Velocity
+                    : Vector3.zero;
+                float sideways = new Vector2(velocity.x, velocity.z).magnitude;
+                speed = Mathf.Abs(velocity.y) >= sideways ? velocity.y : sideways;
+            }
+        }
+
+        _climbMotion.Tick(dt, climbing, speed);
+    }
+
+    /// <summary>벽을 마주 본 틀에서 구한 손바닥 자리를 어깨 자리·각도로 바꿔 평소 자세와 섞는다.</summary>
+    private void BlendClimbPose(ClimbHandPose hand, float weight, ref Vector3 position, ref Quaternion rotation)
+    {
+        // 아래를 보면 잘린 어깨가 보이지 않게 틀이 시선을 그대로 따라가고, 위를 보면 반만 따라가 손이 벽에 남아 보인다.
+        float lookDown = Mathf.DeltaAngle(0f, _mainCamera.transform.localEulerAngles.x);
+        Quaternion frame = _climbFacing * Quaternion.Euler(lookDown > 0f ? lookDown : lookDown * 0.5f, 0f, 0f);
+        Quaternion toRig = Quaternion.Inverse(_rig.rotation) * frame;
+        Quaternion armLocal = Quaternion.Euler(-hand.Pitch, 0f, 0f);
+        Vector3 shoulder = hand.Palm - armLocal * Vector3.forward * (holdPoint.z * armScale);
+        position = Vector3.Lerp(position, toRig * shoulder, weight);
+        rotation = Quaternion.Slerp(rotation, toRig * armLocal, weight);
     }
 
     // ───────────── 상호작용 ─────────────
@@ -646,7 +752,7 @@ public class FirstPersonArmsView : MonoBehaviour
 
         if (_heldVisual != null)
         {
-            bool visible = Time.time >= _suppressHeldUntil;
+            bool visible = Time.time >= _suppressHeldUntil && _climbMotion.Weight < 0.5f;
 
             if (_heldVisual.activeSelf != visible)
             {
@@ -680,18 +786,29 @@ public class FirstPersonArmsView : MonoBehaviour
         _heldVisual = Instantiate(template.Prefab, _hold);
         GetHeldLocalPose(template, out Vector3 localPosition, out float scale);
         _heldVisual.transform.localPosition = localPosition;
-        _heldVisual.transform.localRotation = Quaternion.identity;
+        _heldVisual.transform.localRotation = Quaternion.Euler(heldTurn);
         _heldVisual.transform.localScale = Vector3.one * scale;
         _heldVisual.SetActive(Time.time >= _suppressHeldUntil);
         PrepareRenderers(_heldVisual);
     }
 
-    /// <summary>손에 들 때의 크기·위치: 가장 긴 변을 holdSize 에 맞추고 물건 중심을 손바닥에 둔다.</summary>
+    /// <summary>
+    /// 손에 들 때의 크기·위치: 가장 긴 변을 holdSize 에 맞추고 물건 중심을 손바닥에 둔다.
+    /// 폭보다 키가 큰 물건은 아래쪽을 쥔다.
+    /// </summary>
     private void GetHeldLocalPose(VisualTemplate template, out Vector3 localPosition, out float scale)
     {
         float longest = Mathf.Max(template.LocalBounds.size.x, Mathf.Max(template.LocalBounds.size.y, template.LocalBounds.size.z));
         scale = longest > 0.0001f ? holdSize / longest : 1f;
-        localPosition = -template.LocalBounds.center * scale;
+        Vector3 grip = template.LocalBounds.center;
+        Vector3 size = template.LocalBounds.size;
+
+        if (size.y > Mathf.Max(size.x, size.z))
+        {
+            grip.y = template.LocalBounds.min.y + size.y * tallGrip;
+        }
+
+        localPosition = Quaternion.Euler(heldTurn) * (-grip * scale);
     }
 
     /// <summary>손에 든 모습의 월드 자세(날아오는 물건의 목표).</summary>
@@ -707,7 +824,7 @@ public class FirstPersonArmsView : MonoBehaviour
         }
 
         position = _hold.TransformPoint(offset);
-        rotation = _hold.rotation;
+        rotation = _hold.rotation * Quaternion.Euler(heldTurn);
         scale = _hold.lossyScale * local;
     }
 

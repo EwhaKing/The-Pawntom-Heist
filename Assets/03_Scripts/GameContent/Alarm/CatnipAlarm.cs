@@ -63,6 +63,18 @@ public sealed class CatnipAlarm : NetworkBehaviour
         Current = null;
     }
 
+    /// <summary>경보가 울린 뒤 흐른 시간(초). 울리지 않았으면 0. 늦게 들어온 참가자도 같은 값을 얻는다.</summary>
+    public float ElapsedSeconds
+    {
+        get { return IsActive ? Mathf.Max(0, Runner.Tick.Raw - TriggerTick) * Runner.DeltaTime : 0f; }
+    }
+
+    /// <summary>경보가 시작된 자리(캣닢이 있던 금고).</summary>
+    public Vector3 Origin
+    {
+        get { return _vault != null ? _vault.transform.position : transform.position; }
+    }
+
     private readonly CatnipAlarmRule _rule = new CatnipAlarmRule();
     private bool _notified;
 

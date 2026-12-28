@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31a1b08dea70a65459bdf7d95ef0d29d, type: 3}
+  m_Name: ItemData_Bone
+  m_EditorClassIdentifier: Assembly-CSharp::ItemData
+  itemId: 6
+  itemName: BoneFossil
+  itemIcon: {fileID: 21300000, guid: c89ed2d9edc18814d8a685e99bea0e03, type: 3}
+  itemType: 1
+  canUse: 0
+  canDrop: 1
+  canBuy: 0
+  buyPrice: 0
+  sellPrice: 70
+  weight: 2
+  modelPrefab: {fileID: 1489075253358649210, guid: 84ba62a8f5cf14549ad1096c8b7faa3e, type: 3}

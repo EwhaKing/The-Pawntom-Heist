@@ -79,6 +79,9 @@ namespace Pawntom.Player.Core
         /// <summary>치트 중 이동 속도 배율.</summary>
         public const float MoveSpeedFactor = 3f;
 
+        /// <summary>치트 중 금고 열쇠를 받는 키(물리 키 위치).</summary>
+        public const char VaultKeyLetter = 'K';
+
         public static float MoveSpeedMultiplier(bool cheatEnabled)
         {
             return cheatEnabled ? MoveSpeedFactor : 1f;
@@ -94,6 +97,12 @@ namespace Pawntom.Player.Core
         public static bool ConsumesStamina(bool cheatEnabled)
         {
             return !cheatEnabled;
+        }
+
+        /// <summary>금고 열쇠를 바로 받을 수 있는가(치트 중이고 살아 있을 때만).</summary>
+        public static bool CanSummonVaultKey(bool cheatEnabled, bool isDead)
+        {
+            return cheatEnabled && !isDead;
         }
     }
 }
